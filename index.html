@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motor de Blocos Agêntica</title>
+    <link rel="stylesheet" href="styles/design-system.css">
+    <link rel="stylesheet" href="styles/blocks.css">
+    <link rel="stylesheet" href="styles/stage.css">
+    <link rel="stylesheet" href="styles/animations.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-brand">
+            <h1>Motor de Blocos Agêntica</h1>
+            <span class="level-badge" id="levelBadge">Fase 1</span>
+        </div>
+        <div class="header-stats">
+            <div class="stat" id="coinStat">🪙 0</div>
+            <div class="stat" id="keyStat">🔑 0</div>
+            <div class="stat" id="deathStat">💀 0</div>
+            <div class="stat" id="scoreStat">⭐ 0</div>
+        </div>
+        <div class="header-controls">
+            <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
+            <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
+            <button id="btnClear" class="btn btn-clear" title="Limpar Workspace">🗑 Limpar</button>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <aside class="palette" id="palette">
+            <h2 class="palette-title">📦 Blocos</h2>
+
+            <div class="palette-category" data-category="action">
+                <h3 class="category-title category-action">⚡ Ação</h3>
+                <div class="palette-blocks" id="paletteAction">
+                    <div class="block block-action" data-type="moveUp" draggable="true" data-label="Mover Frente" data-icon="⬆️">
+                        <span class="block-icon">⬆️</span>
+                        <span class="block-label">Mover Frente</span>
+                    </div>
+                    <div class="block block-action" data-type="moveDown" draggable="true" data-label="Mover Baixo" data-icon="⬇️">
+                        <span class="block-icon">⬇️</span>
+                        <span class="block-label">Mover Baixo</span>
+                    </div>
+                    <div class="block block-action" data-type="moveLeft" draggable="true" data-label="Mover Esquerda" data-icon="⬅️">
+                        <span class="block-icon">⬅️</span>
+                        <span class="block-label">Mover Esquerda</span>
+                    </div>
+                    <div class="block block-action" data-type="moveRight" draggable="true" data-label="Mover Direita" data-icon="➡️">
+                        <span class="block-icon">➡️</span>
+                        <span class="block-label">Mover Direita</span>
+                    </div>
+                    <div class="block block-action" data-type="attack" draggable="true" data-label="Atacar" data-icon="⚔️">
+                        <span class="block-icon">⚔️</span>
+                        <span class="block-label">Atacar</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="palette-category" data-category="control">
+                <h3 class="category-title category-control">🔁 Controle</h3>
+                <div class="palette-blocks" id="paletteControl">
+                    <div class="block block-control block-repeat" data-type="repeat" draggable="true" data-label="Repetir" data-icon="🔁">
+                        <span class="block-icon">🔁</span>
+                        <span class="block-label">Repetir</span>
+                        <input type="number" class="block-input" min="2" max="10" value="2" data-param="times">
+                        <span class="block-label">vezes</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <section class="workspace-container">
+            <div class="workspace-header">
+                <h2>🔧 Workspace</h2>
+                <div class="workspace-info" id="workspaceInfo">0 blocos</div>
+            </div>
+            <div class="workspace" id="workspace">
+                <div class="workspace-placeholder" id="workspacePlaceholder">
+                    <p>📌 Arraste blocos da paleta para aqui</p>
+                    <p class="placeholder-sub">Monte sua sequência de comandos!</p>
+                </div>
+            </div>
+            <div class="trash-zone" id="trashZone">
+                <span class="trash-icon">🗑️</span>
+                <span class="trash-label">Arraste aqui para excluir</span>
+            </div>
+        </section>
+
+        <section class="stage-container">
+            <div class="stage-header">
+                <h2>🎮 Palco</h2>
+                <div class="stage-level" id="stageLevel">Fase 1</div>
+            </div>
+            <div class="stage" id="stage">
+                <div class="grid" id="grid"></div>
+                <div class="actor" id="actor">
+                    <span class="actor-emoji">🤖</span>
+                    <span class="actor-direction"></span>
+                </div>
+            </div>
+            <div class="stage-controls">
+                <button id="btnPrevLevel" class="btn btn-small" title="Fase Anterior">⬅️</button>
+                <button id="btnResetLevel" class="btn btn-small" title="Reiniciar Fase">🔄 Reiniciar</button>
+                <button id="btnNextLevel" class="btn btn-small" title="Próxima Fase">➡️</button>
+            </div>
+            <div class="stage-legend">
+                <div class="legend-item">🤖 Jogador</div>
+                <div class="legend-item">🪙 Moeda</div>
+                <div class="legend-item">🔑 Chave</div>
+                <div class="legend-item">🚪 Porta</div>
+                <div class="legend-item">🕳️ Buraco</div>
+                <div class="legend-item">👾 Inimigo</div>
+                <div class="legend-item">👹 Chefe</div>
+            </div>
+        </section>
+    </main>
+
+    <div class="modal-overlay" id="modalOverlay" hidden>
+        <div class="modal" id="modal">
+            <h2 id="modalTitle"></h2>
+            <p id="modalMessage"></p>
+            <div class="modal-actions">
+                <button class="btn btn-play" id="modalBtnPrimary"></button>
+                <button class="btn btn-clear" id="modalBtnSecondary"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js" type="module"></script>
+</body>
+</html>
