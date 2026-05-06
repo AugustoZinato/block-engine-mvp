@@ -153,7 +153,8 @@ const levels = [
 class App {
     constructor() {
         this.currentLevel = 0;
-        this.stats = { coins: 0, keys: 0, deaths: 0, score: 0 };
+        this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
+        this.playerName = '';
         this.init();
     }
 
@@ -191,6 +192,8 @@ class App {
         this.loadProgress();
         this.loadLevel(this.currentLevel);
         this.updateUI();
+        this.displayRankings();
+        this.setupRankingTabs();
     }
 
     setupStageCallbacks() {
@@ -273,16 +276,22 @@ class App {
             this.stats.keys = saved.keys ?? 0;
             this.stats.deaths = saved.deaths ?? 0;
             this.stats.score = saved.score ?? 0;
+            this.stats.movements = saved.movements ?? 0;
+            this.playerName = saved.playerName ?? '';
+            document.getElementById('playerName').value = this.playerName;
         }
     }
 
     saveProgress() {
+        this.playerName = document.getElementById('playerName').value.trim();
         Storage.saveProgress({
             level: this.currentLevel,
             coins: this.stats.coins,
             keys: this.stats.keys,
             deaths: this.stats.deaths,
-            score: this.stats.score
+            score: this.stats.score,
+            movements: this.stats.movements,
+            playerName: this.playerName
         });
     }
 
@@ -310,12 +319,25 @@ class App {
         this.saveProgress();
     }
 
+    countMovements(commands) {
+        let count = 0;
+        for (const cmd of commands) {
+            if (['moveUp', 'moveDown', 'moveLeft', 'moveRight'].includes(cmd.type)) {
+                count++;
+            } else if (cmd.type === 'repeat' && cmd.children.length > 0) {
+                count += (cmd.params.times ?? 2) * this.countMovements(cmd.children);
+            }
+        }
+        return count;
+    }
+
     async runCode() {
         if (this.runner.isRunning) return;
 
         SoundManager.init();
 
         const commands = this.parser.parse(document.getElementById('workspace'));
+        this.currentRunMovements = this.countMovements(commands);
 
         if (commands.length === 0) {
             this.showMessage('Nenhum bloco!', 'Adicione blocos ao workspace antes de executar.');
@@ -351,7 +373,18 @@ class App {
     handleVictory() {
         SoundManager.playVictory();
         this.stats.score += 500;
+        this.stats.movements += this.currentRunMovements || 0;
         this.setButtonsEnabled(false);
+
+        const playerName = document.getElementById('playerName').value.trim() || 'Anônimo';
+
+        Storage.addRankingEntry({
+            name: playerName,
+            score: this.stats.score,
+            level: this.currentLevel + 1,
+            deaths: this.stats.deaths,
+            movements: this.stats.movements
+        });
 
         if (this.currentLevel < levels.length - 1) {
             this.showMessage(
@@ -375,25 +408,21 @@ class App {
                 'Ver Ranking',
                 'Jogar Novamente'
             );
-            Storage.addRankingEntry({
-                score: this.stats.score,
-                level: this.currentLevel + 1,
-                coins: this.stats.coins,
-                deaths: this.stats.deaths
-            });
             this._modalAction = () => {
                 this.hideModal();
+                this.displayRankings();
             };
             this._modalSecondaryAction = () => {
                 this.hideModal();
                 this.currentLevel = 0;
-                this.stats = { coins: 0, keys: 0, deaths: 0, score: 0 };
+                this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
                 this.loadLevel(0);
                 this.updateUI();
             };
         }
 
         this.saveProgress();
+        this.displayRankings();
     }
 
     handleDefeat(message) {
@@ -425,6 +454,7 @@ class App {
         };
 
         this.saveProgress();
+        this.displayRankings();
     }
 
     handleModalPrimary() {
@@ -469,6 +499,66 @@ class App {
         const levelNum = this.currentLevel + 1;
         document.getElementById('levelBadge').textContent = `Fase ${levelNum}`;
         document.getElementById('stageLevel').textContent = `Fase ${levelNum}`;
+    }
+
+    displayRankings() {
+        this.renderRankingList('rankingScoreList', Storage.getRankingsByScore(), 'score', true);
+        this.renderRankingList('rankingDeathsList', Storage.getRankingsByDeaths(), 'deaths', false);
+        this.renderRankingList('rankingMovementsList', Storage.getRankingsByMovements(), 'movements', false);
+    }
+
+    renderRankingList(containerId, rankings, metric, isScore) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+
+        container.innerHTML = '';
+
+        if (rankings.length === 0) {
+            container.innerHTML = '<div class="ranking-empty">Nenhum registro ainda</div>';
+            return;
+        }
+
+        rankings.forEach((entry, index) => {
+            const item = document.createElement('div');
+            item.className = 'ranking-item';
+
+            if (entry.perfect) item.classList.add('perfect');
+            if (entry.name === this.playerName && this.playerName) item.classList.add('current-player');
+
+            const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}º`;
+
+            let valueText = '';
+            if (isScore) {
+                valueText = `${entry.score} pts`;
+            } else if (metric === 'deaths') {
+                valueText = `${entry.deaths} mortes`;
+            } else {
+                valueText = `${entry.movements} movimentos`;
+            }
+
+            item.innerHTML = `
+                <span class="ranking-position">${medal}</span>
+                <span class="ranking-name">${entry.name}</span>
+                <span class="ranking-value">${valueText}</span>
+                <span class="ranking-level">Fase ${entry.level}</span>
+            `;
+
+            container.appendChild(item);
+        });
+    }
+
+    setupRankingTabs() {
+        const tabs = document.querySelectorAll('.ranking-tab');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                document.querySelectorAll('.ranking-panel').forEach(p => p.classList.remove('active'));
+                const panelId = `ranking${tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)}`;
+                document.getElementById(panelId).classList.add('active');
+            });
+        });
     }
 }
 

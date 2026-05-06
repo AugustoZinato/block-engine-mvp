@@ -14,11 +14,23 @@ export class WorkspaceManager {
         this.restoreFromStorage();
     }
 
+    getLabelForType(type) {
+        const labels = {
+            moveUp: 'Mover Para Cima',
+            moveDown: 'Mover Para Baixo',
+            moveLeft: 'Mover Para Esquerda',
+            moveRight: 'Mover Para Direita',
+            attack: 'Atacar',
+            repeat: 'Repetir'
+        };
+        return labels[type] || type;
+    }
+
     createBlockElement(data) {
         const block = document.createElement('div');
         block.className = `block block-${this.getCategoryForType(data.type)}`;
         block.dataset.type = data.type;
-        block.dataset.label = data.label;
+        block.dataset.label = this.getLabelForType(data.type);
         block.dataset.icon = data.icon;
         block.draggable = true;
         block.setAttribute('draggable', 'true');
@@ -33,7 +45,7 @@ export class WorkspaceManager {
         } else {
             block.innerHTML = `
                 <span class="block-icon">${data.icon}</span>
-                <span class="block-label">${data.label}</span>
+                <span class="block-label">${this.getLabelForType(data.type)}</span>
             `;
         }
 

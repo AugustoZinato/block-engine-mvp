@@ -21,6 +21,9 @@
             <div class="stat" id="deathStat">💀 0</div>
             <div class="stat" id="scoreStat">⭐ 0</div>
         </div>
+        <div class="header-player">
+            <input type="text" id="playerName" placeholder="Seu nome" maxlength="20">
+        </div>
         <div class="header-controls">
             <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
             <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
@@ -35,9 +38,9 @@
             <div class="palette-category" data-category="action">
                 <h3 class="category-title category-action">⚡ Ação</h3>
                 <div class="palette-blocks" id="paletteAction">
-                    <div class="block block-action" data-type="moveUp" draggable="true" data-label="Mover Frente" data-icon="⬆️">
+                    <div class="block block-action" data-type="moveUp" draggable="true" data-label="Mover Para Cima" data-icon="⬆️">
                         <span class="block-icon">⬆️</span>
-                        <span class="block-label">Mover Frente</span>
+                        <span class="block-label">Mover Para Cima</span>
                     </div>
                     <div class="block block-action" data-type="moveDown" draggable="true" data-label="Mover Baixo" data-icon="⬇️">
                         <span class="block-icon">⬇️</span>
@@ -116,6 +119,29 @@
             </div>
         </section>
     </main>
+
+    <section class="ranking-container" id="rankingContainer">
+        <h2 class="ranking-title">🏆 Rankings</h2>
+        <div class="ranking-tabs">
+            <button class="ranking-tab active" data-tab="score">Pontuação</button>
+            <button class="ranking-tab" data-tab="deaths">Mortes</button>
+            <button class="ranking-tab" data-tab="movements">Movimentos</button>
+        </div>
+        <div class="ranking-content" id="rankingContent">
+            <div class="ranking-panel active" id="rankingScore">
+                <h3>📊 Maior Pontuação</h3>
+                <div class="ranking-list" id="rankingScoreList"></div>
+            </div>
+            <div class="ranking-panel" id="rankingDeaths">
+                <h3>💀 Menos Mortes</h3>
+                <div class="ranking-list" id="rankingDeathsList"></div>
+            </div>
+            <div class="ranking-panel" id="rankingMovements">
+                <h3>🎯 Menos Movimentos</h3>
+                <div class="ranking-list" id="rankingMovementsList"></div>
+            </div>
+        </div>
+    </section>
 
     <div class="modal-overlay" id="modalOverlay" hidden>
         <div class="modal" id="modal">
