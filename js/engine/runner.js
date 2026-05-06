@@ -51,6 +51,9 @@ export class Runner {
         } finally {
             this.running = false;
             this.currentBlockIndex = -1;
+            if (this.onBlockExecute) {
+                this.onBlockExecute(-1);
+            }
         }
     }
 
