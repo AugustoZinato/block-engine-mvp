@@ -1,31 +1,56 @@
 .stage-container {
-    background: var(--color-bg-light);
+    background: var(--color-bg-dark);
     border-radius: var(--radius-md);
     padding: var(--spacing-md);
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-purple);
+    overflow-y: auto;
 }
 
 .stage-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: var(--spacing-sm);
+    margin-bottom: var(--spacing-md);
+    padding: var(--spacing-md);
+    border-bottom: 1px solid var(--color-border-purple);
 }
 
 .stage-header h2 {
     font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
 }
 
 .stage-level {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-action-light);
-    background: var(--color-bg-lighter);
+    font-size: 0.625rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    background: var(--color-accent-purple);
+    /* padding: 2px 8px;
+    border-radius: var(--radius-full);
+    text-transform: uppercase;
+    letter-spacing: 0.05em; */
     padding: var(--spacing-xs) var(--spacing-sm);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
+}
+
+/* Forest stage background */
+/* .forest-stage {
+    background-image: url('https://lh3.googleusercontent.com/aida/ADBb0ugAUyHc8h15PQSM5E9QSkSzsPfEJaMi4CsNhiaOjm7UIfVskSA8tgPJmJWU05J0W0scubKRA4PeI4c94MdPgjqpeumITjk_ms63Ve-ZcgzOQqozDbre_jCNJqniNUs-djdhUdUzaLHjpaZBKH85lE5_Y9fa-n31qPJc0xZrMTUrC8tzxNpdxz2yQBH_Tt5abfFPgkF43XThWpTm9X4avLItTlNvp5Q1zTbCxDpE5t6yXryRCrrIgNFmgv04or1nVep7bw4Of_-f');
+    background-size: cover;
+    background-position: center;
+} */
+
+/* Grid pattern overlay */
+.grid-pattern {
+    background-image: radial-gradient(circle, var(--color-accent-purple) 1px, transparent 1px);
+    background-size: 30px 30px;
 }
 
 .stage {
@@ -33,52 +58,45 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-bg);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    border: 4px solid var(--color-border-purple);
     padding: var(--spacing-md);
     position: relative;
     overflow: hidden;
+    /* aspect-ratio: 1;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    box-shadow: var(--shadow-lg); */
 }
 
-.grid {
+.stage .grid {
     display: grid;
-    grid-template-columns: repeat(var(--grid-size), var(--cell-size));
-    grid-template-rows: repeat(var(--grid-size), var(--cell-size));
-    gap: 2px;
-    background: var(--color-border);
-    border: 2px solid var(--color-border-light);
-    border-radius: var(--radius-sm);
+    grid-template-columns: repeat(var(--grid-size), 1fr);
+    grid-template-rows: repeat(var(--grid-size), 1fr);
+    width: 100%;
+    height: 100%;
+    gap: 0;
     position: relative;
+    z-index: 1;
 }
 
 .cell {
-    width: var(--cell-size);
-    height: var(--cell-size);
-    background: var(--color-bg-lighter);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: calc(var(--cell-size) * 0.5);
+    font-size: 1.25rem;
     position: relative;
     transition: background var(--transition-fast), transform var(--transition-fast);
+    border: 0.5px solid rgba(255, 255, 255, 0.1);
 }
 
 .cell.path {
-    background: var(--color-bg-lighter);
+    background: transparent;
 }
 
 .cell.wall {
-    background: var(--color-bg-elevated);
-    box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.3);
-}
-
-.cell.wall::after {
-    content: '';
-    position: absolute;
-    inset: 2px;
-    background: linear-gradient(135deg, rgba(255,255,255,0.05), transparent);
-    border-radius: 2px;
+    background: rgba(0, 0, 0);
 }
 
 .cell.hole {
@@ -86,52 +104,50 @@
     box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
 }
 
-.cell.hole::after {
-    content: '🕳️';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.5);
-}
-
 .cell.door {
-    background: var(--color-door);
+    background: rgba(139, 69, 19, 0.4);
+    border: 1px solid #8B4513;
 }
 
-.cell.door::after {
-    content: '🔒';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.6);
+.cell.door .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+    color: white;
+    font-size: 1.25rem;
+    text-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
 }
 
 .cell.door.unlocked {
-    background: var(--color-door-unlocked);
+    background: rgba(74, 124, 89, 0.4);
+    border-color: #4A7C59;
 }
 
-.cell.door.unlocked::after {
-    content: '🚪';
+.path-coin {
+    opacity: 0.2;
+    font-size: 1.25rem;
 }
 
-.cell.coin::after {
-    content: '🪙';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.6);
+.cell.coin .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+    opacity: 1;
+    color: #FFD700;
+    font-size: 1.25rem;
+    filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.5));
     animation: coinFloat 2s ease-in-out infinite;
-    filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.5));
 }
 
-.cell.key::after {
-    content: '🔑';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.6);
+.cell.key .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+    color: var(--color-primary);
+    font-size: 1.5rem;
+    filter: drop-shadow(0 0 4px rgba(236, 91, 19, 0.5));
     animation: keyGlow 2s ease-in-out infinite;
-    filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.5));
 }
 
-.cell.enemy::after {
-    content: '👾';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.6);
-    animation: enemyPulse 1.5s ease-in-out infinite;
+.cell.enemy .material-symbols-outlined {
+    color: #EF4444;
+    font-size: 1.5rem;
     filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.4));
+    animation: enemyPulse 1.5s ease-in-out infinite;
 }
 
 .cell.boss {
@@ -139,27 +155,27 @@
     border: 2px solid #8B0000;
 }
 
-.cell.boss::after {
-    content: '👹';
-    position: absolute;
-    font-size: calc(var(--cell-size) * 0.8);
+.cell.boss .material-symbols-outlined {
+    color: #FF4444;
+    font-size: 2rem;
     animation: bossPulse 2s ease-in-out infinite;
     filter: drop-shadow(0 0 8px rgba(139, 0, 0, 0.6));
 }
 
 .cell.start {
-    background: rgba(65, 105, 225, 0.15);
+    background: rgba(236, 91, 19, 0.15);
 }
 
 .cell.start::before {
     content: '';
     position: absolute;
     inset: 4px;
-    border: 2px dashed var(--color-action);
+    border: 2px dashed var(--color-primary);
     border-radius: 4px;
     opacity: 0.4;
 }
 
+/* Character sprite */
 .actor {
     position: absolute;
     width: var(--cell-size);
@@ -173,7 +189,7 @@
 }
 
 .actor-emoji {
-    font-size: calc(var(--cell-size) * 0.65);
+    font-size: calc(var(--cell-size) * 0.5);
     transition: transform var(--transition-normal);
 }
 
@@ -189,6 +205,43 @@
     animation: shake 0.5s ease-in-out;
 }
 
+/* Objective info */
+.objective-info {
+    margin-top: var(--spacing-md);
+    background: rgba(64, 32, 75, 0.5);
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--color-border-purple);
+    padding: var(--spacing-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.objective-info p {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.objective-stats {
+    display: flex;
+    gap: var(--spacing-md);
+}
+
+.objective-stats .stat {
+    font-size: 0.625rem;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.objective-stats .material-symbols-outlined {
+    font-size: 1rem;
+    color: #FFD700;
+}
+
+/* Stage controls */
 .stage-controls {
     display: flex;
     justify-content: center;
@@ -208,27 +261,36 @@
     font-size: 0.7rem;
     color: var(--color-text-muted);
     padding: var(--spacing-xs) var(--spacing-sm);
-    background: var(--color-bg-lighter);
+    background: var(--color-bg-light);
     border-radius: var(--radius-sm);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-purple);
 }
 
 @media (max-width: 1024px) {
     :root {
         --cell-size: 40px;
     }
+
+    .stage {
+        max-width: 100%;
+    }
 }
 
 @media (max-width: 640px) {
     :root {
-        --cell-size: 28px;
+        --cell-size: 32px;
     }
 
     .stage {
         padding: var(--spacing-sm);
+        border-width: 4px;
     }
 
     .stage-legend {
         gap: var(--spacing-xs);
+    }
+
+    .cell .material-symbols-outlined {
+        font-size: 1rem !important;
     }
 }

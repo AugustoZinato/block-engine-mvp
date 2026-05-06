@@ -61,21 +61,44 @@ export class Stage {
                     case 'door':
                         cell.classList.add('door');
                         if (this.doorUnlocked) cell.classList.add('unlocked');
+                        const doorIcon = document.createElement('span');
+                        doorIcon.className = 'material-symbols-outlined';
+                        doorIcon.style.fontVariationSettings = "'FILL' 1";
+                        doorIcon.textContent = this.doorUnlocked ? 'door_open' : 'lock';
+                        cell.appendChild(doorIcon);
                         break;
                     case 'coin':
                         cell.classList.add('path', 'coin');
+                        const coinIcon = document.createElement('span');
+                        coinIcon.className = 'material-symbols-outlined path-coin';
+                        coinIcon.style.fontVariationSettings = "'FILL' 1";
+                        coinIcon.textContent = 'monetization_on';
+                        cell.appendChild(coinIcon);
                         break;
                     case 'key':
                         cell.classList.add('path', 'key');
+                        const keyIcon = document.createElement('span');
+                        keyIcon.className = 'material-symbols-outlined';
+                        keyIcon.style.fontVariationSettings = "'FILL' 1";
+                        keyIcon.textContent = 'vpn_key';
+                        cell.appendChild(keyIcon);
                         break;
                     case 'start':
                         cell.classList.add('path', 'start');
                         break;
                     case 'enemy':
                         cell.classList.add('path', 'enemy');
+                        const enemyIcon = document.createElement('span');
+                        enemyIcon.className = 'material-symbols-outlined';
+                        enemyIcon.textContent = 'swords';
+                        cell.appendChild(enemyIcon);
                         break;
                     case 'boss':
                         cell.classList.add('boss');
+                        const bossIcon = document.createElement('span');
+                        bossIcon.className = 'material-symbols-outlined';
+                        bossIcon.textContent = 'face';
+                        cell.appendChild(bossIcon);
                         break;
                     default:
                         cell.classList.add('path');

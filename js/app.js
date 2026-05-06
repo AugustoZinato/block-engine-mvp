@@ -249,10 +249,23 @@ class App {
     }
 
     setupEventListeners() {
+        // Mobile and desktop play buttons
         document.getElementById('btnPlay').addEventListener('click', () => this.runCode());
+        document.getElementById('btnPlayMobile').addEventListener('click', () => this.runCode());
+        document.getElementById('btnRunDesktop').addEventListener('click', () => this.runCode());
+        
+        // Pause buttons
         document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
+        document.getElementById('btnPauseDesktop').addEventListener('click', () => this.togglePause());
+        
+        // Clear buttons
         document.getElementById('btnClear').addEventListener('click', () => this.workspaceManager.clear());
+        
+        // Reset buttons
         document.getElementById('btnResetLevel').addEventListener('click', () => this.loadLevel(this.currentLevel));
+        document.getElementById('btnResetDesktop').addEventListener('click', () => this.loadLevel(this.currentLevel));
+        
+        // Level navigation
         document.getElementById('btnPrevLevel').addEventListener('click', () => {
             if (this.currentLevel > 0) {
                 this.loadLevel(this.currentLevel - 1);
@@ -487,18 +500,35 @@ class App {
 
     setButtonsEnabled(enabled) {
         document.getElementById('btnPlay').disabled = enabled;
+        document.getElementById('btnPlayMobile').disabled = enabled;
+        document.getElementById('btnRunDesktop').disabled = enabled;
         document.getElementById('btnPause').disabled = !enabled;
+        document.getElementById('btnPauseDesktop').disabled = !enabled;
     }
 
     updateUI() {
-        document.getElementById('coinStat').textContent = `🪙 ${this.stats.coins}`;
-        document.getElementById('keyStat').textContent = `🔑 ${this.stats.keys}`;
-        document.getElementById('deathStat').textContent = `💀 ${this.stats.deaths}`;
-        document.getElementById('scoreStat').textContent = `⭐ ${this.stats.score}`;
+        document.getElementById('coinStat').textContent = this.stats.coins;
+        document.getElementById('keyStat').textContent = this.stats.keys;
+        document.getElementById('deathStat').textContent = this.stats.deaths;
+        document.getElementById('scoreStat').textContent = this.stats.score;
 
         const levelNum = this.currentLevel + 1;
         document.getElementById('levelBadge').textContent = `Fase ${levelNum}`;
         document.getElementById('stageLevel').textContent = `Fase ${levelNum}`;
+        document.getElementById('stageLevelTitle').textContent = `Level ${levelNum}: ${levels[this.currentLevel].name}`;
+        
+        // Update objective info
+        const levelData = levels[this.currentLevel];
+        const coinCount = levelData.map.flat().filter(c => c === 'coin').length;
+        const keyCount = levelData.map.flat().filter(c => c === 'key').length;
+        document.getElementById('objectiveCoins').textContent = `${this.stats.coins}/${coinCount}`;
+        document.getElementById('objectiveKeys').textContent = `${this.stats.keys}/${keyCount}`;
+        
+        // Update memory usage
+        const blockCount = this.workspaceManager.getBlockCount();
+        document.getElementById('memoryUsage').textContent = `${blockCount} / 10 Blocks`;
+        const percentage = Math.min((blockCount / 10) * 100, 100);
+        document.getElementById('memoryBar').style.width = `${percentage}%`;
     }
 
     displayRankings() {

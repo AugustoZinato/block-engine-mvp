@@ -34,21 +34,27 @@ export class WorkspaceManager {
         block.dataset.icon = data.icon;
         block.draggable = true;
         block.setAttribute('draggable', 'true');
-
+        // Helper to render icon
+        const renderIcon = (icon) => {
+            // Check if it's a Material Symbols name (not an emoji)
+            if (icon && /^[a-z_]+$/.test(icon)) {
+                return `<span class="material-symbols-outlined block-icon">${icon}</span>`;
+            }
+            return `<span class="block-icon">${icon}</span>`;
+        };
         if (data.type === 'repeat') {
             block.innerHTML = `
-                <span class="block-icon">${data.icon}</span>
+                ${renderIcon(data.icon)}
                 <span class="block-label">Repetir</span>
                 <input type="number" class="block-input" min="2" max="10" value="${data.params?.times ?? 2}" data-param="times">
                 <span class="block-label">vezes</span>
             `;
         } else {
             block.innerHTML = `
-                <span class="block-icon">${data.icon}</span>
+                ${renderIcon(data.icon)}
                 <span class="block-label">${this.getLabelForType(data.type)}</span>
             `;
         }
-
         block.classList.add('block-snap');
         return block;
     }
@@ -123,6 +129,10 @@ export class WorkspaceManager {
 
     getBlocks() {
         return Array.from(this.workspace.querySelectorAll(':scope > .block'));
+    }
+
+    getBlockCount() {
+        return this.blockCount;
     }
 
     getBlockData() {
