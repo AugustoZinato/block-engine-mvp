@@ -113,6 +113,22 @@ export class DragDropManager {
                 return;
             }
 
+            // Check if dropping inside a repeat block's children container
+            const childrenContainer = e.target.closest('.block-children');
+            if (childrenContainer) {
+                const parentBlock = childrenContainer.closest('.block');
+                if (data.source === 'palette') {
+                    this.workspaceManager.addNestedBlock(parentBlock, data);
+                    if (this.soundManager) this.soundManager.playSnap();
+                } else if (data.source === 'workspace' && this.draggedElement) {
+                    // Move existing block inside the repeat container
+                    childrenContainer.appendChild(this.draggedElement);
+                    this.workspaceManager.saveToStorage();
+                }
+                this.reset();
+                return;
+            }
+
             const targetBlock = this.findTargetBlock(e);
             const insertIndex = targetBlock !== null ? targetBlock : null;
 
@@ -128,7 +144,7 @@ export class DragDropManager {
     }
 
     findTargetBlock(e) {
-        const blocks = Array.from(this.workspace.querySelectorAll('.block'));
+        const blocks = Array.from(this.workspace.querySelectorAll(':scope > .block'));
         if (blocks.length === 0) return null;
 
         const rect = this.workspace.getBoundingClientRect();

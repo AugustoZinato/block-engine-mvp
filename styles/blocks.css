@@ -79,6 +79,20 @@
 }
 
 /* Block type colors */
+
+/* Nested block container */
+.block-children {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: var(--spacing-xs);
+    margin-left: var(--spacing-md);
+    padding-left: var(--spacing-sm);
+    border-left: 2px dashed var(--color-border-purple);
+    gap: var(--spacing-xs);
+}
+
 .block-action {
     background: var(--color-bg-light);
     border-color: var(--color-border-purple);
@@ -104,6 +118,8 @@
 }
 
 .block-repeat {
+    flex-direction: column;
+    align-items: flex-start;
     border-left: 4px solid #FF8C00;
     padding-left: var(--spacing-md);
     background: rgba(255, 140, 0, 0.05);
