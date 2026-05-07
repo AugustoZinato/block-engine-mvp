@@ -1,36 +1,39 @@
 export class Parser {
     parse(workspaceElement) {
-        // Recursively parse blocks, handling nested repeat containers
-        return this.parseBlocks(workspaceElement);
-    }
- 
-    // Parse direct child .block elements of a container and return command objects
-    parseBlocks(container) {
-        const blocks = Array.from(container.querySelectorAll(':scope > .block'));
+        const blocks = workspaceElement.querySelectorAll(':scope > .block');
         const commands = [];
-        for (const block of blocks) {
+        let i = 0;
+
+        while (i < blocks.length) {
+            const block = blocks[i];
             const type = block.dataset.type;
             const params = this.extractParams(block);
+
             if (type === 'repeat') {
-                const childrenContainer = block.querySelector('.block-children');
-                const children = childrenContainer ? this.parseBlocks(childrenContainer) : [];
-                commands.push({
-                    type,
-                    params,
-                    children
-                });
+                const nextBlock = blocks[i + 1];
+                if (nextBlock) {
+                    commands.push({
+                        type: 'repeat',
+                        params: params,
+                        children: [this.parseBlock(nextBlock)]
+                    });
+                } else {
+                    commands.push({
+                        type: 'repeat',
+                        params: params,
+                        children: []
+                    });
+                }
+                i++;
             } else {
-                commands.push({
-                    type,
-                    params,
-                    children: []
-                });
+                commands.push(this.parseBlock(block));
             }
+
+            i++;
         }
+
         return commands;
     }
- 
-
 
     parseBlock(blockElement) {
         const type = blockElement.dataset.type;
