@@ -1,37 +1,24 @@
 export class Parser {
     parse(workspaceElement) {
-        const blocks = workspaceElement.querySelectorAll(':scope > .block');
-        const commands = [];
-        let i = 0;
+        // Recursively parse blocks, handling nested repeat containers
+        return this.parseBlocks(workspaceElement);
+    }
 
-        while (i < blocks.length) {
-            const block = blocks[i];
+    // Parse direct child .block elements of a container
+    parseBlocks(container) {
+        const blocks = Array.from(container.querySelectorAll(':scope > .block'));
+        const commands = [];
+        for (const block of blocks) {
             const type = block.dataset.type;
             const params = this.extractParams(block);
-
             if (type === 'repeat') {
-                const nextBlock = blocks[i + 1];
-                if (nextBlock) {
-                    commands.push({
-                        type: 'repeat',
-                        params: params,
-                        children: [this.parseBlock(nextBlock)]
-                    });
-                } else {
-                    commands.push({
-                        type: 'repeat',
-                        params: params,
-                        children: []
-                    });
-                }
-                i++;
+                const childrenContainer = block.querySelector('.block-children');
+                const children = childrenContainer ? this.parseBlocks(childrenContainer) : [];
+                commands.push({ type, params, children });
             } else {
-                commands.push(this.parseBlock(block));
+                commands.push({ type, params, children: [] });
             }
-
-            i++;
         }
-
         return commands;
     }
 

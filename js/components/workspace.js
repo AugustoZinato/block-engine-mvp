@@ -49,6 +49,12 @@ export class WorkspaceManager {
                 <input type="number" class="block-input" min="2" max="10" value="${data.params?.times ?? 2}" data-param="times">
                 <span class="block-label">vezes</span>
             `;
+            // Container for nested child blocks
+            const childrenContainer = document.createElement('div');
+            childrenContainer.className = 'block-children';
+            block.appendChild(childrenContainer);
+            // Add a repeat-specific class for styling
+            block.classList.add('block-repeat');
         } else {
             block.innerHTML = `
                 ${renderIcon(data.icon)}
@@ -88,6 +94,23 @@ export class WorkspaceManager {
         this.updateInfo();
         this.saveToStorage();
 
+        setTimeout(() => block.classList.remove('block-snap'), 200);
+    }
+
+    // Add a block inside a repeat block's children container
+    addNestedBlock(parentBlock, data) {
+        if (!parentBlock) return;
+        const container = parentBlock.querySelector('.block-children');
+        if (!container) {
+            // fallback: add as top-level block
+            this.addBlock(data);
+            return;
+        }
+        const block = this.createBlockElement(data);
+        container.appendChild(block);
+        this.blockCount++;
+        this.updateInfo();
+        this.saveToStorage();
         setTimeout(() => block.classList.remove('block-snap'), 200);
     }
 
@@ -135,13 +158,28 @@ export class WorkspaceManager {
         return this.blockCount;
     }
 
+    // Recursively collect block data including nested children
     getBlockData() {
-        return this.getBlocks().map(block => ({
-            type: block.dataset.type,
-            label: block.dataset.label,
-            icon: block.dataset.icon,
-            params: this.extractBlockParams(block)
-        }));
+        return this.collectBlockData(this.workspace);
+    }
+
+    collectBlockData(container) {
+        const blocks = Array.from(container.querySelectorAll(':scope > .block'));
+        return blocks.map(block => {
+            const data = {
+                type: block.dataset.type,
+                label: block.dataset.label,
+                icon: block.dataset.icon,
+                params: this.extractBlockParams(block)
+            };
+            if (block.dataset.type === 'repeat') {
+                const childrenContainer = block.querySelector('.block-children');
+                if (childrenContainer) {
+                    data.children = this.collectBlockData(childrenContainer);
+                }
+            }
+            return data;
+        });
     }
 
     extractBlockParams(block) {
@@ -170,18 +208,29 @@ export class WorkspaceManager {
         const saved = Storage.loadWorkspace();
         if (saved && saved.length > 0) {
             this.clearSilent();
-            saved.forEach(data => {
-                const block = this.createBlockElement(data);
-                if (data.params?.times) {
-                    const input = block.querySelector('.block-input[data-param="times"]');
-                    if (input) input.value = data.params.times;
-                }
-                this.workspace.appendChild(block);
-                this.blockCount++;
-            });
+            this.restoreBlocks(saved, this.workspace);
             this.updatePlaceholder();
             this.updateInfo();
         }
+    }
+
+    // Recursively restore blocks and their children into a container
+    restoreBlocks(blockDataArray, container) {
+        blockDataArray.forEach(data => {
+            const block = this.createBlockElement(data);
+            if (data.params?.times) {
+                const input = block.querySelector('.block-input[data-param="times"]');
+                if (input) input.value = data.params.times;
+            }
+            container.appendChild(block);
+            this.blockCount++;
+            if (data.children && data.children.length > 0) {
+                const childrenContainer = block.querySelector('.block-children');
+                if (childrenContainer) {
+                    this.restoreBlocks(data.children, childrenContainer);
+                }
+            }
+        });
     }
 
     clearSilent() {

@@ -109,6 +109,31 @@
     background: rgba(255, 140, 0, 0.05);
 }
 
+/* Nested block container for repeat blocks */
+.block-children {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: var(--spacing-xs);
+    margin-left: var(--spacing-md);
+    padding-left: var(--spacing-sm);
+    border-left: 2px solid var(--color-primary);
+    gap: var(--spacing-xs);
+    position: relative;
+}
+.block-children::before {
+    content: "";
+    display: block;
+    width: 6px;
+    height: 6px;
+    background: var(--color-primary);
+    border-radius: 50%;
+    position: absolute;
+    left: -4px;
+    top: -4px;
+}
+
 /* Palette */
 .palette {
     background: var(--color-bg-dark);
