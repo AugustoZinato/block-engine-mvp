@@ -250,6 +250,19 @@
     gap: var(--spacing-xs);
 }
 
+.stat-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.stat-value {
+    font-size: 0.75rem;
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+
 .objective-stats .material-symbols-outlined {
     font-size: 1rem;
     color: #FFD700;

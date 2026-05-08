@@ -321,6 +321,8 @@ class App {
             }
             this.playerName = name;
             document.getElementById('playerName').value = name;
+            this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
+            this.currentLevel = 0;
             this.showView('game');
             this.loadLevel(this.currentLevel);
             this.updateUI();
@@ -384,6 +386,8 @@ class App {
     loadLevel(index) {
         if (index < 0 || index >= levels.length) return;
         this.currentLevel = index;
+        this.stats.coins = 0;
+        this.stats.keys = 0;
 
         const levelData = levels[index];
         const levelCopy = {
@@ -586,9 +590,6 @@ class App {
     }
 
     updateUI() {
-        document.getElementById('coinStat').textContent = this.stats.coins;
-        document.getElementById('keyStat').textContent = this.stats.keys;
-        document.getElementById('deathStat').textContent = this.stats.deaths;
         document.getElementById('scoreStat').textContent = this.stats.score;
 
         const levelNum = this.currentLevel + 1;
@@ -602,12 +603,6 @@ class App {
         const keyCount = levelData.map.flat().filter(c => c === 'key').length;
         document.getElementById('objectiveCoins').textContent = `${this.stats.coins}/${coinCount}`;
         document.getElementById('objectiveKeys').textContent = `${this.stats.keys}/${keyCount}`;
-        
-        // Update memory usage
-        const blockCount = this.workspaceManager.getBlockCount();
-        document.getElementById('memoryUsage').textContent = `${blockCount} / 10 Blocks`;
-        const percentage = Math.min((blockCount / 10) * 100, 100);
-        document.getElementById('memoryBar').style.width = `${percentage}%`;
     }
 
     displayRankings() {

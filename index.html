@@ -70,25 +70,9 @@
                 <h1>Dungeon Coder</h1>
                 <span class="level-badge" id="levelBadge">Fase 1</span>
             </div>
-            <button id="btnBackToMenu" class="btn-back" title="Voltar ao Menu">
-                <span class="material-symbols-outlined">arrow_back</span>
-                <span>Menu</span>
-            </button>
             <!-- Mobile stats -->
-            <div class="header-stats flex items-center gap-2 bg-black/30 p-2 rounded-lg border border-game-border/50 lg:bg-transparent lg:p-0 lg:border-none">
-                <div class="stat flex items-center gap-1">
-                    <span class="material-symbols-outlined text-yellow-400 text-sm">monetization_on</span>
-                    <span class="text-xs font-headline-md text-yellow-400" id="coinStat">0</span>
-                </div>
-                <div class="stat flex items-center gap-1">
-                    <span class="material-symbols-outlined text-primary text-sm">vpn_key</span>
-                    <span class="text-xs font-headline-md text-primary" id="keyStat">0</span>
-                </div>
-                <div class="stat flex items-center gap-1">
-                    <span class="material-symbols-outlined text-blue-400 text-sm">bolt</span>
-                    <span class="text-xs font-headline-md text-blue-400" id="deathStat">0</span>
-                </div>
-                <div class="stat flex items-center gap-1">
+            <div class="header-stats">
+                <div class="stat">
                     <span class="material-symbols-outlined text-yellow-400 text-sm">star</span>
                     <span class="text-xs font-headline-md text-yellow-400" id="scoreStat">0</span>
                 </div>
@@ -100,6 +84,10 @@
                 <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
                 <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
                 <button id="btnClear" class="btn btn-clear" title="Limpar Workspace">🗑 Limpar</button>
+                <button id="btnBackToMenu" class="btn-back" title="Voltar ao Menu">
+                    <span class="material-symbols-outlined">arrow_back</span>
+                    <span>Menu</span>
+                </button>
             </div>
         </header>
 
@@ -145,16 +133,6 @@
                     </div>
                 </div>
 
-                <!-- Memory Usage -->
-                <div class="p-4 bg-accent-purple/30 mt-4">
-                    <div class="flex items-center justify-between text-xs text-text-muted mb-2">
-                        <span>Memory Usage</span>
-                        <span id="memoryUsage">0 / 10 Blocks</span>
-                    </div>
-                    <div class="w-full bg-accent-purple h-1.5 rounded-full">
-                        <div class="bg-primary h-full w-[0%] rounded-full" id="memoryBar"></div>
-                    </div>
-                </div>
             </aside>
 
             <!-- Center Workspace: Drag & Drop (50%) -->
@@ -199,17 +177,17 @@
                         </div>
                     </div>
                 </div>
-                <!-- Objective Info -->
+                <!-- Objective -->
                 <div class="objective-info">
-                    <p id="objectiveText">"Welcome, Coder. Collect the key and coins to unlock the Forest Gate."</p>
+                    <p id="objectiveText">Bem-vindo, Codificador. Colete a chave e as moedas para destrancar o Portal da Floresta.</p>
                     <div class="objective-stats">
-                        <div class="flex items-center gap-1">
-                            <span class="material-symbols-outlined text-yellow-400 text-sm" style="font-variation-settings: 'FILL' 1;">monetization_on</span>
-                            <span class="text-xs" id="objectiveCoins">0/5</span>
+                        <div class="stat-item">
+                            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1; color:#FFD700; font-size:1rem;">monetization_on</span>
+                            <span class="stat-value" id="objectiveCoins">0/0</span>
                         </div>
-                        <div class="flex items-center gap-1">
-                            <span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings: 'FILL' 1;">vpn_key</span>
-                            <span class="text-xs" id="objectiveKeys">0/1</span>
+                        <div class="stat-item">
+                            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1; color:var(--color-primary); font-size:1rem;">vpn_key</span>
+                            <span class="stat-value" id="objectiveKeys">0/0</span>
                         </div>
                     </div>
                 </div>

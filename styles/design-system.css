@@ -151,6 +151,7 @@ body {
 .header-controls {
     display: flex;
     gap: var(--spacing-sm);
+    margin-left: auto;
 }
 
 /* Buttons */
