@@ -8,6 +8,13 @@ import { Stage } from './components/Stage.js';
 import { generateLevel } from './engine/levelGenerator.js';
 
 const MAX_LEVELS = 50;
+const BG_TRACKS = [
+    'sounds/beat.mp3',
+    'sounds/percussão.mp3',
+    'sounds/som_aventura.mp3',
+    'sounds/som_perigo.mp3',
+    'sounds/water_adbenture.mp3'
+];
 const levelCache = new Map();
 let sessionSeed = Date.now();
 
@@ -268,6 +275,7 @@ class App {
             this.workspaceManager.clear();
             this.showView('game');
             this.loadLevel(this.currentLevel);
+            this.pickRandomTrack();
             this.playBgMusic();
             this.updateUI();
             this.displayRankings();
@@ -335,7 +343,8 @@ class App {
     }
 
     setupBgMusic() {
-        this.bgMusic = new Audio('sounds/som_aventura.mp3');
+        this.bgTrackIndex = -1;
+        this.bgMusic = new Audio();
         this.bgMusic.loop = true;
         this.bgMusic.volume = 0.4;
 
@@ -344,7 +353,27 @@ class App {
         });
     }
 
+    pickRandomTrack() {
+        let idx;
+        do {
+            idx = Math.floor(Math.random() * BG_TRACKS.length);
+        } while (idx === this.bgTrackIndex && BG_TRACKS.length > 1);
+        this.bgTrackIndex = idx;
+        this.bgMusic.src = BG_TRACKS[idx];
+    }
+
+    changeBgMusic() {
+        const wasPlaying = !this.bgMusic.paused;
+        this.pickRandomTrack();
+        if (wasPlaying && !this.bgMuted) {
+            this.bgMusic.play().catch(() => {});
+        }
+    }
+
     playBgMusic() {
+        if (this.bgMusic.src === '') {
+            this.pickRandomTrack();
+        }
         if (!this.bgMuted && this.bgMusic.paused) {
             this.bgMusic.play().catch(() => {});
         }
@@ -363,6 +392,7 @@ class App {
             this.bgMusic.pause();
             icon.textContent = 'volume_off';
         } else {
+            if (this.bgMusic.src === '') this.pickRandomTrack();
             this.bgMusic.play().catch(() => {});
             icon.textContent = 'volume_up';
         }
@@ -480,6 +510,7 @@ class App {
         this.stats.score += 500;
         this.stats.movements += this.currentRunMovements || 0;
         this.setButtonsEnabled(false);
+        this.changeBgMusic();
 
         const playerName = document.getElementById('playerName').value.trim() || 'Anônimo';
 
@@ -495,35 +526,24 @@ class App {
             this.showMessage(
                 '🎉 Fase Completa!',
                 `Você completou "${getLevel(this.currentLevel).name}"! Pontuação: ${this.stats.score}`,
-                'Próxima Fase',
-                'Reiniciar Fase'
+                'Próxima Fase'
             );
             this._modalAction = () => {
                 this.hideModal();
                 this.loadLevel(this.currentLevel + 1);
             };
-            this._modalSecondaryAction = () => {
-                this.hideModal();
-                this.loadLevel(this.currentLevel);
-            };
+            this._modalSecondaryAction = null;
         } else {
             this.showMessage(
                 '🏆 Parabéns!',
                 `Você completou todas as fases! Pontuação Final: ${this.stats.score}`,
-                'Ver Ranking',
-                'Jogar Novamente'
+                'Ver Ranking'
             );
             this._modalAction = () => {
                 this.hideModal();
                 this.displayRankings();
             };
-            this._modalSecondaryAction = () => {
-                this.hideModal();
-                this.currentLevel = 0;
-                this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
-                this.loadLevel(0);
-                this.updateUI();
-            };
+            this._modalSecondaryAction = null;
         }
 
         this.saveProgress();
@@ -543,24 +563,16 @@ class App {
         this.showMessage(
             '💀 Derrota!',
             `${message} Tentativas falhas: ${this.stats.deaths}`,
-            'Tentar Novamente',
-            'Limpar Workspace'
+            'Tentar Novamente'
         );
 
         this._modalAction = () => {
             this.hideModal();
-            const levelData = getLevel(this.currentLevel);
-            this.stage.resetPlayer({ x: levelData.player.x, y: levelData.player.y });
-            this.updateUI();
+            this.pauseBgMusic();
+            this.showView('menu');
         };
 
-        this._modalSecondaryAction = () => {
-            this.hideModal();
-            this.workspaceManager.clear();
-            const levelData = getLevel(this.currentLevel);
-            this.stage.resetPlayer({ x: levelData.player.x, y: levelData.player.y });
-            this.updateUI();
-        };
+        this._modalSecondaryAction = null;
 
         this.saveProgress();
         this.displayRankings();
