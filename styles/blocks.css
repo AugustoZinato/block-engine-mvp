@@ -397,6 +397,9 @@
     overflow-y: auto;
     position: relative;
     transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 }
 
 .workspace.drag-over {

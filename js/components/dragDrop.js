@@ -133,8 +133,7 @@ export class DragDropManager {
             }
 
             const targetBlock = this.findTargetBlock(e);
-            // Repeat blocks always go to the beginning of workspace
-            const insertIndex = (data.type === 'repeat') ? 0 : (targetBlock !== null ? targetBlock : null);
+            const insertIndex = targetBlock !== null ? targetBlock : null;
 
             if (data.source === 'palette') {
                 this.workspaceManager.addBlock(data, insertIndex);
