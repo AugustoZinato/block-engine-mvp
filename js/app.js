@@ -15,6 +15,14 @@ const BG_TRACKS = [
     'sounds/som_perigo.mp3',
     'sounds/water_adbenture.mp3'
 ];
+
+const IMAGE_FILES = [
+    'arvore.png',
+    'background.jpg',
+    'cachoeira.jpg',
+    'floresta.jpg',
+    'mercadinho.png'
+];
 const levelCache = new Map();
 let sessionSeed = Date.now();
 
@@ -276,6 +284,7 @@ class App {
             this.showView('game');
             this.loadLevel(this.currentLevel);
             this.pickRandomTrack();
+            this.pickRandomBg();
             this.playBgMusic();
             this.updateUI();
             this.displayRankings();
@@ -368,6 +377,11 @@ class App {
         if (wasPlaying && !this.bgMuted) {
             this.bgMusic.play().catch(() => {});
         }
+    }
+
+    pickRandomBg() {
+        const file = IMAGE_FILES[Math.floor(Math.random() * IMAGE_FILES.length)];
+        document.querySelector('.stage').style.setProperty('--stage-bg', `url('/images/${file}')`);
     }
 
     playBgMusic() {
@@ -511,6 +525,7 @@ class App {
         this.stats.movements += this.currentRunMovements || 0;
         this.setButtonsEnabled(false);
         this.changeBgMusic();
+        this.pickRandomBg();
 
         const playerName = document.getElementById('playerName').value.trim() || 'Anônimo';
 
