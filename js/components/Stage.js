@@ -118,6 +118,27 @@ export class Stage {
         this.actorElement.style.top = `${this.player.y * cellSize}px`;
     }
 
+    // Freeze the player - stop all movement and animations
+    freezePlayer() {
+        // Remove all transition/animation to freeze instantly
+        this.actorElement.style.transition = 'none';
+        this.actorElement.style.animation = 'none';
+        
+        // Add a frozen visual indicator
+        this.actorElement.classList.add('frozen');
+        
+        // Ensure no further updates to position
+        this.actorElement.style.pointerEvents = 'none';
+    }
+
+    // Unfreeze the player (used when resetting)
+    unfreezePlayer() {
+        this.actorElement.style.transition = '';
+        this.actorElement.style.animation = '';
+        this.actorElement.classList.remove('frozen');
+        this.actorElement.style.pointerEvents = '';
+    }
+
     async movePlayer(direction) {
         const directions = {
             up: { x: 0, y: -1 },
@@ -292,6 +313,9 @@ export class Stage {
     }
 
     resetPlayer(startPos) {
+        // Unfreeze player before resetting position
+        this.unfreezePlayer();
+        
         if (startPos) {
             this.player = { x: startPos.x, y: startPos.y };
         }

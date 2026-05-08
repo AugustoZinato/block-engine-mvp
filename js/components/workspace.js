@@ -43,12 +43,32 @@ export class WorkspaceManager {
             return `<span class="block-icon">${icon}</span>`;
         };
         if (data.type === 'repeat') {
-            block.innerHTML = `
+            const head = document.createElement('div');
+            head.className = 'repeat-head';
+            head.innerHTML = `
                 ${renderIcon(data.icon)}
                 <span class="block-label">Repetir</span>
                 <input type="number" class="block-input" min="2" max="10" value="${data.params?.times ?? 2}" data-param="times">
                 <span class="block-label">vezes</span>
             `;
+            head.draggable = true;
+            head.setAttribute('draggable', 'true');
+
+            const body = document.createElement('div');
+            body.className = 'repeat-body';
+            const childrenContainer = document.createElement('div');
+            childrenContainer.className = 'block-children';
+            body.appendChild(childrenContainer);
+
+            const foot = document.createElement('div');
+            foot.className = 'repeat-foot';
+
+            block.appendChild(head);
+            block.appendChild(body);
+            block.appendChild(foot);
+            block.classList.add('block-repeat');
+            block.draggable = false;
+            block.removeAttribute('draggable');
         } else {
             block.innerHTML = `
                 ${renderIcon(data.icon)}
@@ -91,6 +111,23 @@ export class WorkspaceManager {
         setTimeout(() => block.classList.remove('block-snap'), 200);
     }
 
+    // Add a block inside a repeat block's children container
+    addNestedBlock(parentBlock, data) {
+        if (!parentBlock) return;
+        const container = parentBlock.querySelector('.block-children');
+        if (!container) {
+            // fallback: add as top-level block
+            this.addBlock(data);
+            return;
+        }
+        const block = this.createBlockElement(data);
+        container.appendChild(block);
+        this.blockCount++;
+        this.updateInfo();
+        this.saveToStorage();
+        setTimeout(() => block.classList.remove('block-snap'), 200);
+    }
+
     removeBlock(blockElement) {
         if (!blockElement || !this.workspace.contains(blockElement)) return;
 
@@ -107,15 +144,37 @@ export class WorkspaceManager {
     reorderBlock(blockElement, insertIndex) {
         if (!blockElement) return;
 
-        const existingBlocks = this.getBlocks();
-        const currentIndex = existingBlocks.indexOf(blockElement);
+        // Check if it's a direct child of workspace (top-level block)
+        const isTopLevel = this.workspace.contains(blockElement) && 
+            blockElement.parentElement === this.workspace;
 
-        if (currentIndex === -1) return;
+        if (isTopLevel) {
+            const existingBlocks = this.getBlocks();
+            const currentIndex = existingBlocks.indexOf(blockElement);
 
-        if (insertIndex !== null && insertIndex !== undefined && insertIndex !== currentIndex && insertIndex !== currentIndex + 1) {
-            const blocks = this.getBlocks();
-            if (insertIndex < blocks.length) {
-                this.workspace.insertBefore(blockElement, blocks[insertIndex]);
+            if (currentIndex === -1) return;
+
+            if (insertIndex !== null && insertIndex !== undefined && insertIndex !== currentIndex && insertIndex !== currentIndex + 1) {
+                const blocks = this.getBlocks();
+                if (insertIndex < blocks.length) {
+                    this.workspace.insertBefore(blockElement, blocks[insertIndex]);
+                } else {
+                    this.workspace.appendChild(blockElement);
+                }
+                this.saveToStorage();
+            }
+        } else {
+            // It's a nested block - move it to the workspace (top level)
+            const existingBlocks = this.getBlocks();
+            let targetBlock = null;
+            
+            if (insertIndex !== null && insertIndex !== undefined && insertIndex < existingBlocks.length) {
+                targetBlock = existingBlocks[insertIndex];
+            }
+
+            // Remove from current parent and add to workspace
+            if (targetBlock) {
+                this.workspace.insertBefore(blockElement, targetBlock);
             } else {
                 this.workspace.appendChild(blockElement);
             }
@@ -135,13 +194,28 @@ export class WorkspaceManager {
         return this.blockCount;
     }
 
+    // Recursively collect block data including nested children
     getBlockData() {
-        return this.getBlocks().map(block => ({
-            type: block.dataset.type,
-            label: block.dataset.label,
-            icon: block.dataset.icon,
-            params: this.extractBlockParams(block)
-        }));
+        return this.collectBlockData(this.workspace);
+    }
+
+    collectBlockData(container) {
+        const blocks = Array.from(container.querySelectorAll(':scope > .block'));
+        return blocks.map(block => {
+            const data = {
+                type: block.dataset.type,
+                label: block.dataset.label,
+                icon: block.dataset.icon,
+                params: this.extractBlockParams(block)
+            };
+            if (block.dataset.type === 'repeat') {
+                const childrenContainer = block.querySelector('.block-children');
+                if (childrenContainer) {
+                    data.children = this.collectBlockData(childrenContainer);
+                }
+            }
+            return data;
+        });
     }
 
     extractBlockParams(block) {
@@ -170,18 +244,29 @@ export class WorkspaceManager {
         const saved = Storage.loadWorkspace();
         if (saved && saved.length > 0) {
             this.clearSilent();
-            saved.forEach(data => {
-                const block = this.createBlockElement(data);
-                if (data.params?.times) {
-                    const input = block.querySelector('.block-input[data-param="times"]');
-                    if (input) input.value = data.params.times;
-                }
-                this.workspace.appendChild(block);
-                this.blockCount++;
-            });
+            this.restoreBlocks(saved, this.workspace);
             this.updatePlaceholder();
             this.updateInfo();
         }
+    }
+
+    // Recursively restore blocks and their children into a container
+    restoreBlocks(blockDataArray, container) {
+        blockDataArray.forEach(data => {
+            const block = this.createBlockElement(data);
+            if (data.params?.times) {
+                const input = block.querySelector('.block-input[data-param="times"]');
+                if (input) input.value = data.params.times;
+            }
+            container.appendChild(block);
+            this.blockCount++;
+            if (data.children && data.children.length > 0) {
+                const childrenContainer = block.querySelector('.block-children');
+                if (childrenContainer) {
+                    this.restoreBlocks(data.children, childrenContainer);
+                }
+            }
+        });
     }
 
     clearSilent() {

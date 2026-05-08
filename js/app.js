@@ -420,6 +420,9 @@ class App {
     async runCode() {
         if (this.runner.isRunning) return;
 
+        // Reset runner state before new run
+        this.runner.stop();
+        
         SoundManager.init();
 
         const commands = this.parser.parse(document.getElementById('workspace'));
@@ -512,6 +515,9 @@ class App {
     }
 
     handleDefeat(message) {
+        // Kill switch - stop all execution immediately
+        this.runner.kill();
+        
         SoundManager.playError();
         this.stats.deaths++;
         this.stats.score = Math.max(0, this.stats.score - 50);

@@ -42,10 +42,22 @@
     box-shadow: var(--shadow-lg);
 }
 
+.block-repeat.dragging .repeat-head {
+    opacity: 0.7;
+    transform: scale(0.97);
+    box-shadow: var(--shadow-lg);
+}
+
 .block.executing {
     animation: pulseBlock 0.8s ease-in-out infinite;
     z-index: 10;
     filter: brightness(1.3);
+}
+
+.block-repeat.executing .repeat-head {
+    animation: pulseBlock 0.8s ease-in-out infinite;
+    filter: brightness(1.3);
+    box-shadow: 0 0 12px rgba(255, 140, 0, 0.6);
 }
 
 .block-icon {
@@ -103,10 +115,130 @@
     box-shadow: var(--shadow-glow-control);
 }
 
+/* ── Repeat block: Clean C-bracket structure ── */
 .block-repeat {
-    border-left: 4px solid #FF8C00;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 0;
+    min-height: auto;
+    cursor: default;
+}
+
+.block-repeat > .repeat-head,
+.block-repeat > .repeat-body {
+    pointer-events: auto;
+}
+
+.repeat-head {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: var(--color-control);
+    border: 2px solid var(--color-control-dark);
+    border-radius: var(--radius-md);
+    color: #1a1a1a;
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+    position: relative;
+    z-index: 2;
+}
+
+.repeat-head .block-icon {
+    color: var(--color-control-dark);
+}
+
+.repeat-head .block-input {
+    border-color: rgba(0, 0, 0, 0.2);
+    background: rgba(0, 0, 0, 0.15);
+    color: #1a1a1a;
+}
+
+.repeat-body {
+    display: flex;
+    flex-direction: row;
+    min-height: 36px;
+    position: relative;
+    /* Remove margin-left to align bar with left edge of head */
+    margin-left: -2px;
+    padding-left: 2px;
+    padding-bottom: 12px;
+}
+
+/* Vertical bar on the left - continuous from head */
+.repeat-body::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 8px;
+    width: 4px;
+    background: var(--color-control);
+    border: 2px solid var(--color-control-dark);
+    border-radius: 0 0 0 var(--radius-md);
+}
+
+/* Bottom bar on the left side */
+.repeat-body::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 4px;
+    height: 12px;
+    background: var(--color-control);
+    border: 2px solid var(--color-control-dark);
+    border-top: none;
+    border-radius: 0 0 0 var(--radius-md);
+}
+
+/* Nested block container inside repeat body */
+.block-children {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) calc(var(--spacing-md) - 4px);
+    gap: var(--spacing-xs);
+    min-height: 28px;
+    margin-left: 4px;
+}
+
+.block-children:empty {
+    min-height: 28px;
+    border: 2px dashed rgba(255, 140, 0, 0.3);
+    border-radius: var(--radius-sm);
+    margin: var(--spacing-xs) 0;
     padding-left: var(--spacing-md);
-    background: rgba(255, 140, 0, 0.05);
+}
+
+.block-children:empty::after {
+    content: "solte blocos aqui";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    font-size: 0.7rem;
+    color: rgba(255, 140, 0, 0.5);
+    font-style: italic;
+    pointer-events: none;
+}
+
+/* Child blocks inside repeat: indented style */
+.repeat-body .block-children > .block {
+    margin: var(--spacing-xs) 0;
+    border: 1px solid var(--color-border-purple);
+    background: var(--color-bg-light);
+}
+
+/* Drag-over highlight on repeat slot */
+.block-children.drag-over {
+    background: rgba(255, 140, 0, 0.08);
+    border-color: var(--color-control);
 }
 
 /* Palette */
@@ -193,6 +325,21 @@
     .block .block-icon {
         font-size: 1.5rem;
     }
+
+    .block-repeat {
+        aspect-ratio: auto;
+        flex-direction: column;
+        background: transparent;
+        border: none;
+        padding: 0;
+        border-bottom: none;
+        border-radius: 0;
+    }
+
+    .repeat-head {
+        border-radius: var(--radius-md);
+        padding: var(--spacing-sm) var(--spacing-md);
+    }
 }
 
 /* Workspace */
@@ -246,6 +393,9 @@
     overflow-y: auto;
     position: relative;
     transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 }
 
 .workspace.drag-over {
@@ -282,8 +432,14 @@
     position: relative;
     margin: var(--spacing-xs) 0;
     z-index: 1;
-    /* background: var(--color-bg-light); */
     border: 1px solid var(--color-border-purple);
+}
+
+.workspace .block-repeat {
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: var(--spacing-xs) 0;
 }
 
 /* Trash zone */
