@@ -139,6 +139,7 @@ class App {
         this.loadProgress();
         this.setupMenuListeners();
         this.setupRankingsViewListeners();
+        this.setupStarTooltip();
 
         // Pre-fill menu name if saved
         if (this.playerName) {
@@ -737,6 +738,35 @@ class App {
                 }
             }
         }
+    }
+
+    setupStarTooltip() {
+        const display = document.getElementById('starDisplay');
+        const tooltip = document.getElementById('starTooltip');
+        if (!display || !tooltip) return;
+        display.addEventListener('mouseenter', () => this.updateStarTooltip());
+        display.addEventListener('mouseleave', () => tooltip.classList.remove('show'));
+    }
+
+    updateStarTooltip() {
+        const tooltip = document.getElementById('starTooltip');
+        const stars = Storage.getLevelStars(this.currentLevel + 1);
+        if (!tooltip) return;
+        for (let i = 0; i < 3; i++) {
+            const icon = document.getElementById(`tipStar${i + 1}`);
+            if (!icon) continue;
+            const item = icon.closest('.star-tooltip-item');
+            if (stars && i < stars.earned) {
+                icon.textContent = '★';
+                icon.classList.add('earned');
+                if (item) item.classList.add('achieved');
+            } else {
+                icon.textContent = '☆';
+                icon.classList.remove('earned');
+                if (item) item.classList.remove('achieved');
+            }
+        }
+        tooltip.classList.add('show');
     }
 
     displayRankings(mode, level) {
