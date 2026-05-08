@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="styles/blocks.css">
     <link rel="stylesheet" href="styles/stage.css">
     <link rel="stylesheet" href="styles/animations.css">
+    <link rel="icon" type="image/png" href="../assets/favicon.png">
     <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -26,9 +27,226 @@
         .retro-shadow {
             box-shadow: 4px 4px 0px 0px #000000;
         }
+
+        /* View system */
+        .view { display: none; }
+        .view.active { display: flex; flex-direction: column; min-height: 100vh; }
+        #viewGame.active { display: block; }
+
+        /* Menu card */
+        .menu-card {
+            width: 100%;
+            max-width: 420px;
+            background: var(--color-bg-light);
+            border: 1px solid var(--color-border-purple);
+            border-radius: var(--radius-xl);
+            padding: var(--spacing-xl);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .menu-card-header {
+            text-align: center;
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .menu-logo {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto var(--spacing-md);
+            color: var(--color-primary);
+        }
+
+        .menu-logo svg { width: 100%; height: 100%; }
+
+        .menu-title {
+            font-size: 1.75rem;
+            font-weight: 900;
+            color: white;
+            margin-bottom: var(--spacing-xs);
+        }
+
+        .menu-subtitle {
+            color: var(--color-text-muted);
+            font-size: 0.875rem;
+        }
+
+        .menu-form { margin-bottom: var(--spacing-md); }
+
+        .menu-label {
+            display: block;
+            color: var(--color-text-muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .menu-input {
+            width: 100%;
+            height: 48px;
+            background: var(--color-accent-purple);
+            border: 1px solid var(--color-border-purple);
+            border-radius: var(--radius-lg);
+            padding: 0 var(--spacing-md);
+            color: white;
+            font-size: 0.875rem;
+            transition: all var(--transition-fast);
+            outline: none;
+        }
+
+        .menu-input:focus {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 2px rgba(236, 91, 19, 0.3);
+        }
+
+        .menu-input::placeholder { color: var(--color-text-muted); }
+
+        .menu-error {
+            color: #EF4444;
+            font-size: 0.75rem;
+            margin-top: var(--spacing-xs);
+            display: none;
+        }
+
+        .menu-error.show { display: block; }
+
+        /* Menu buttons */
+        .menu-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--spacing-sm);
+            padding: 14px var(--spacing-md);
+            border-radius: var(--radius-xl);
+            font-weight: 900;
+            font-size: 1.125rem;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border: none;
+        }
+
+        .menu-btn-play {
+            background: var(--color-primary);
+            color: white;
+            margin-bottom: var(--spacing-sm);
+        }
+
+        .menu-btn-play:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .menu-btn-play:hover:not(:disabled) { background: #d64f0f; }
+
+        .menu-btn-rankings {
+            background: transparent;
+            color: var(--color-text-muted);
+            border: 1px solid var(--color-border-purple);
+        }
+
+        .menu-btn-rankings:hover {
+            background: var(--color-accent-purple);
+            color: white;
+        }
+
+        /* Rankings view */
+        .rankings-view-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: var(--spacing-xl);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .rankings-view-card {
+            width: 100%;
+            max-width: 600px;
+            background: var(--color-bg-light);
+            border: 1px solid var(--color-border-purple);
+            border-radius: var(--radius-xl);
+            padding: var(--spacing-xl);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .rankings-view-title {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: var(--spacing-lg);
+        }
+
+        .btn-back {
+            background: transparent;
+            color: var(--color-text-muted);
+            border: 1px solid var(--color-border-purple);
+            padding: var(--spacing-sm) var(--spacing-md);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: all var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-xs);
+        }
+
+        .btn-back:hover {
+            background: var(--color-accent-purple);
+            color: white;
+        }
+
+        .hidden { display: none !important; }
     </style>
 </head>
 <body class="font-body-md overflow-x-hidden">
+    <!-- View: Menu -->
+    <div id="viewMenu" class="view active">
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="size-6 text-primary">
+                    <svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                        <path clip-rule="evenodd" d="M39.475 21.6262C40.358 21.4363 40.6863 21.5589 40.7581 21.5934C40.7876 21.655 40.8547 21.857 40.8082 22.3336C40.7408 23.0255 40.4502 24.0046 39.8572 25.2301C38.6799 27.6631 36.5085 30.6631 33.5858 33.5858C30.6631 36.5085 27.6632 38.6799 25.2301 39.8572C24.0046 40.4502 23.0255 40.7407 22.3336 40.8082C21.8571 40.8547 21.6551 40.7875 21.5934 40.7581C21.5589 40.6863 21.4363 40.358 21.6262 39.475C21.8562 38.4054 22.4689 36.9657 23.5038 35.2817C24.7575 33.2417 26.5497 30.9744 28.7621 28.762C30.9744 26.5497 33.2417 24.7574 35.2817 23.5037C36.9657 22.4689 38.4054 21.8562 39.475 21.6262ZM4.41189 29.2403L18.7597 43.5881C19.8813 44.7097 21.4027 44.9179 22.7217 44.7893C24.0585 44.659 25.5148 44.1631 26.9723 43.4579C29.9052 42.0387 33.2618 39.5667 36.4142 36.4142C39.5667 33.2618 42.0387 29.9052 43.4579 26.9723C44.1631 25.5148 44.659 24.0585 44.7893 22.7217C44.9179 21.4027 44.7097 19.8813 43.5881 18.7597L29.2403 4.41187C27.8527 3.02428 25.8765 3.02573 24.2861 3.36776C22.6081 3.72863 20.7334 4.58419 18.8396 5.74801C16.4978 7.18716 13.9881 9.18353 11.5858 11.5858C9.18354 13.988 7.18717 16.4978 5.74802 18.8396C4.58421 20.7334 3.72865 22.6081 3.36778 24.2861C3.02574 25.8765 3.02429 27.8527 4.41189 29.2403Z" fill="currentColor" fill-rule="evenodd"></path>
+                    </svg>
+                </div>
+                <h1>Dungeon Coder</h1>
+            </div>
+        </header>
+        <main class="grid-pattern" style="background-color:#1e0f24;display:flex;flex:1;align-items:center;justify-content:center;">
+            <div class="menu-card">
+                <div class="menu-card-header">
+                    <div class="menu-logo">
+                        <svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                            <path clip-rule="evenodd" d="M39.475 21.6262C40.358 21.4363 40.6863 21.5589 40.7581 21.5934C40.7876 21.655 40.8547 21.857 40.8082 22.3336C40.7408 23.0255 40.4502 24.0046 39.8572 25.2301C38.6799 27.6631 36.5085 30.6631 33.5858 33.5858C30.6631 36.5085 27.6632 38.6799 25.2301 39.8572C24.0046 40.4502 23.0255 40.7407 22.3336 40.8082C21.8571 40.8547 21.6551 40.7875 21.5934 40.7581C21.5589 40.6863 21.4363 40.358 21.6262 39.475C21.8562 38.4054 22.4689 36.9657 23.5038 35.2817C24.7575 33.2417 26.5497 30.9744 28.7621 28.762C30.9744 26.5497 33.2417 24.7574 35.2817 23.5037C36.9657 22.4689 38.4054 21.8562 39.475 21.6262ZM4.41189 29.2403L18.7597 43.5881C19.8813 44.7097 21.4027 44.9179 22.7217 44.7893C24.0585 44.659 25.5148 44.1631 26.9723 43.4579C29.9052 42.0387 33.2618 39.5667 36.4142 36.4142C39.5667 33.2618 42.0387 29.9052 43.4579 26.9723C44.1631 25.5148 44.659 24.0585 44.7893 22.7217C44.9179 21.4027 44.7097 19.8813 43.5881 18.7597L29.2403 4.41187C27.8527 3.02428 25.8765 3.02573 24.2861 3.36776C22.6081 3.72863 20.7334 4.58419 18.8396 5.74801C16.4978 7.18716 13.9881 9.18353 11.5858 11.5858C9.18354 13.988 7.18717 16.4978 5.74802 18.8396C4.58421 20.7334 3.72865 22.6081 3.36778 24.2861C3.02574 25.8765 3.02429 27.8527 4.41189 29.2403Z" fill="currentColor" fill-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                    <h1 class="menu-title">Dungeon Coder</h1>
+                    <p class="menu-subtitle">Master the maze with code blocks</p>
+                </div>
+                <div class="menu-form">
+                    <label class="menu-label" for="menuPlayerName">PLAYER NAME</label>
+                    <input class="menu-input" id="menuPlayerName" type="text" placeholder="Enter your name..." maxlength="20" autocomplete="off"/>
+                    <div id="menuNameError" class="menu-error">Please enter your name to continue</div>
+                </div>
+                <button id="menuPlayBtn" disabled class="menu-btn menu-btn-play">
+                    <span class="material-symbols-outlined" style="font-variation-settings:'FILL'1">play_arrow</span>
+                    PLAY
+                </button>
+                <button id="menuRankingsBtn" class="menu-btn menu-btn-rankings">
+                    <span class="material-symbols-outlined">leaderboard</span>
+                    RANKINGS
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- View: Game -->
+    <div id="viewGame" class="view">
     <div class="relative flex min-h-screen w-full flex-col bg-surface pb-32 lg:pb-0">
         <!-- Header -->
         <header class="app-header">
@@ -63,7 +281,7 @@
             <div class="header-player hidden lg:flex">
                 <input type="text" id="playerName" placeholder="Seu nome" maxlength="20">
             </div>
-            <div class="header-controls hidden lg:flex">
+            <div class="header-controls lg:flex">
                 <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
                 <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
                 <button id="btnClear" class="btn btn-clear" title="Limpar Workspace">🗑 Limpar</button>
@@ -199,7 +417,7 @@
         </main>
 
         <!-- Ranking / Leaderboard -->
-        <section class="ranking-container" id="rankingContainer">
+        <!-- <section class="ranking-container" id="rankingContainer">
             <h2 class="ranking-title">
                 <span class="material-symbols-outlined text-primary text-sm">leaderboard</span>
                 Global Ranking
@@ -223,10 +441,10 @@
                     <div class="ranking-list" id="rankingMovementsList"></div>
                 </div>
             </div>
-        </section>
+        </section> -->
 
         <!-- Mobile Run Button Overlay -->
-        <div class="run-button-fixed lg:hidden">
+        <div class="run-button-fixed">
             <button class="run-button" id="btnPlayMobile">
                 <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
                 Run Program
@@ -277,6 +495,49 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+    <!-- View: Rankings -->
+    <div id="viewRankings" class="view">
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="size-6 text-primary">
+                    <svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                        <path clip-rule="evenodd" d="M39.475 21.6262C40.358 21.4363 40.6863 21.5589 40.7581 21.5934C40.7876 21.655 40.8547 21.857 40.8082 22.3336C40.7408 23.0255 40.4502 24.0046 39.8572 25.2301C38.6799 27.6631 36.5085 30.6631 33.5858 33.5858C30.6631 36.5085 27.6632 38.6799 25.2301 39.8572C24.0046 40.4502 23.0255 40.7407 22.3336 40.8082C21.8571 40.8547 21.6551 40.7875 21.5934 40.7581C21.5589 40.6863 21.4363 40.358 21.6262 39.475C21.8562 38.4054 22.4689 36.9657 23.5038 35.2817C24.7575 33.2417 26.5497 30.9744 28.7621 28.762C30.9744 26.5497 33.2417 24.7574 35.2817 23.5037C36.9657 22.4689 38.4054 21.8562 39.475 21.6262ZM4.41189 29.2403L18.7597 43.5881C19.8813 44.7097 21.4027 44.9179 22.7217 44.7893C24.0585 44.659 25.5148 44.1631 26.9723 43.4579C29.9052 42.0387 33.2618 39.5667 36.4142 36.4142C39.5667 33.2618 42.0387 29.9052 43.4579 26.9723C44.1631 25.5148 44.659 24.0585 44.7893 22.7217C44.9179 21.4027 44.7097 19.8813 43.5881 18.7597L29.2403 4.41187C27.8527 3.02428 25.8765 3.02573 24.2861 3.36776C22.6081 3.72863 20.7334 4.58419 18.8396 5.74801C16.4978 7.18716 13.9881 9.18353 11.5858 11.5858C9.18354 13.988 7.18717 16.4978 5.74802 18.8396C4.58421 20.7334 3.72865 22.6081 3.36778 24.2861C3.02574 25.8765 3.02429 27.8527 4.41189 29.2403Z" fill="currentColor" fill-rule="evenodd"></path>
+                    </svg>
+                </div>
+                <h1>Dungeon Coder</h1>
+            </div>
+            <button id="rankingsBackBtn" class="btn-back">
+                <span class="material-symbols-outlined">arrow_back</span>
+                Back
+            </button>
+        </header>
+        <main class="rankings-view-content" style="background-color:#1e0f24;">
+            <div class="rankings-view-card">
+                <h2 class="rankings-view-title">
+                    <span class="material-symbols-outlined text-primary" style="color:var(--color-primary);font-size:1.5rem;">leaderboard</span>
+                    Global Rankings
+                </h2>
+                <div class="ranking-tabs">
+                    <button class="ranking-tab active" data-tab="score" data-view="score">Score</button>
+                    <button class="ranking-tab" data-tab="deaths" data-view="deaths">Deaths</button>
+                    <button class="ranking-tab" data-tab="movements" data-view="movements">Movements</button>
+                </div>
+                <div class="ranking-content">
+                    <div class="ranking-panel active" id="viewRankingScore">
+                        <div class="ranking-list" id="viewRankingScoreList"></div>
+                    </div>
+                    <div class="ranking-panel" id="viewRankingDeaths">
+                        <div class="ranking-list" id="viewRankingDeathsList"></div>
+                    </div>
+                    <div class="ranking-panel" id="viewRankingMovements">
+                        <div class="ranking-list" id="viewRankingMovementsList"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
 
     <script src="js/app.js" type="module"></script>
