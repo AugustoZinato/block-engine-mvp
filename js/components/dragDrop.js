@@ -14,6 +14,7 @@ export class DragDropManager {
         this.setupPaletteBlocks();
         this.setupWorkspaceBlocks();
         this.setupWorkspaceDrop();
+        this.setupChildrenDrop();
         this.setupTrashDrop();
 
         document.addEventListener('dragover', (e) => {
@@ -28,7 +29,9 @@ export class DragDropManager {
 
     setupWorkspaceBlocks() {
         this.workspace.addEventListener('dragstart', (e) => {
-            const block = e.target.closest('.block');
+            // For repeat blocks, the drag handle is .repeat-head
+            const repeatHead = e.target.closest('.repeat-head');
+            const block = repeatHead ? repeatHead.closest('.block') : e.target.closest('.block');
             if (!block) return;
 
             this.draggedElement = block;
@@ -130,7 +133,8 @@ export class DragDropManager {
             }
 
             const targetBlock = this.findTargetBlock(e);
-            const insertIndex = targetBlock !== null ? targetBlock : null;
+            // Repeat blocks always go to the beginning of workspace
+            const insertIndex = (data.type === 'repeat') ? 0 : (targetBlock !== null ? targetBlock : null);
 
             if (data.source === 'palette') {
                 this.workspaceManager.addBlock(data, insertIndex);
@@ -140,6 +144,23 @@ export class DragDropManager {
             }
 
             this.reset();
+        });
+    }
+
+    setupChildrenDrop() {
+        this.workspace.addEventListener('dragover', (e) => {
+            const childrenContainer = e.target.closest('.block-children');
+            if (childrenContainer) {
+                e.preventDefault();
+                childrenContainer.classList.add('drag-over');
+            }
+        });
+
+        this.workspace.addEventListener('dragleave', (e) => {
+            const childrenContainer = e.target.closest('.block-children');
+            if (childrenContainer && !childrenContainer.contains(e.relatedTarget)) {
+                childrenContainer.classList.remove('drag-over');
+            }
         });
     }
 
@@ -194,5 +215,8 @@ export class DragDropManager {
         this.dragSource = null;
         this.workspace.classList.remove('drag-over');
         this.trashZone.classList.remove('drag-over');
+        this.workspace.querySelectorAll('.block-children.drag-over').forEach(el => {
+            el.classList.remove('drag-over');
+        });
     }
 }

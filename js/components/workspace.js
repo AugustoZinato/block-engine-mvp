@@ -43,18 +43,32 @@ export class WorkspaceManager {
             return `<span class="block-icon">${icon}</span>`;
         };
         if (data.type === 'repeat') {
-            block.innerHTML = `
+            const head = document.createElement('div');
+            head.className = 'repeat-head';
+            head.innerHTML = `
                 ${renderIcon(data.icon)}
                 <span class="block-label">Repetir</span>
                 <input type="number" class="block-input" min="2" max="10" value="${data.params?.times ?? 2}" data-param="times">
                 <span class="block-label">vezes</span>
             `;
-            // Container for nested child blocks
+            head.draggable = true;
+            head.setAttribute('draggable', 'true');
+
+            const body = document.createElement('div');
+            body.className = 'repeat-body';
             const childrenContainer = document.createElement('div');
             childrenContainer.className = 'block-children';
-            block.appendChild(childrenContainer);
-            // Add a repeat-specific class for styling
+            body.appendChild(childrenContainer);
+
+            const foot = document.createElement('div');
+            foot.className = 'repeat-foot';
+
+            block.appendChild(head);
+            block.appendChild(body);
+            block.appendChild(foot);
             block.classList.add('block-repeat');
+            block.draggable = false;
+            block.removeAttribute('draggable');
         } else {
             block.innerHTML = `
                 ${renderIcon(data.icon)}
