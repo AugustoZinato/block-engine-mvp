@@ -215,6 +215,7 @@ body {
 
 /* Fixed run button (mobile) */
 .run-button-fixed {
+    display: none;
     position: fixed;
     bottom: 0;
     left: 0;

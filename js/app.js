@@ -190,10 +190,15 @@ class App {
         this.setupRunnerCallbacks();
         this.setupEventListeners();
         this.loadProgress();
-        this.loadLevel(this.currentLevel);
-        this.updateUI();
-        this.displayRankings();
+        this.setupMenuListeners();
+        this.setupRankingsViewListeners();
         this.setupRankingTabs();
+
+        // Pre-fill menu name if saved
+        if (this.playerName) {
+            document.getElementById('menuPlayerName').value = this.playerName;
+            document.getElementById('menuPlayBtn').disabled = false;
+        }
     }
 
     setupStageCallbacks() {
@@ -279,6 +284,69 @@ class App {
 
         document.getElementById('modalBtnPrimary').addEventListener('click', () => this.handleModalPrimary());
         document.getElementById('modalBtnSecondary').addEventListener('click', () => this.handleModalSecondary());
+    }
+
+    showView(viewName) {
+        const views = {
+            menu: 'viewMenu',
+            game: 'viewGame',
+            rankings: 'viewRankings'
+        };
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        const target = document.getElementById(views[viewName]);
+        if (target) target.classList.add('active');
+    }
+
+    setupMenuListeners() {
+        const nameInput = document.getElementById('menuPlayerName');
+        const playBtn = document.getElementById('menuPlayBtn');
+        const errorEl = document.getElementById('menuNameError');
+
+        nameInput.addEventListener('input', () => {
+            const hasName = nameInput.value.trim().length > 0;
+            playBtn.disabled = !hasName;
+            errorEl.classList.remove('show');
+        });
+
+        playBtn.addEventListener('click', () => {
+            const name = nameInput.value.trim();
+            if (!name) {
+                errorEl.classList.add('show');
+                return;
+            }
+            this.playerName = name;
+            document.getElementById('playerName').value = name;
+            this.showView('game');
+            this.loadLevel(this.currentLevel);
+            this.updateUI();
+            this.displayRankings();
+            this.saveProgress();
+        });
+
+        document.getElementById('menuRankingsBtn').addEventListener('click', () => {
+            this.displayRankings();
+            this.showView('rankings');
+        });
+    }
+
+    setupRankingsViewListeners() {
+        const container = document.querySelector('.rankings-view-card');
+        const tabs = container.querySelectorAll('.ranking-tab');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const panels = container.querySelectorAll('.ranking-panel');
+                panels.forEach(p => p.classList.remove('active'));
+                const panelId = 'viewRanking' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1);
+                const panel = document.getElementById(panelId);
+                if (panel) panel.classList.add('active');
+            });
+        });
+
+        document.getElementById('rankingsBackBtn').addEventListener('click', () => {
+            this.showView('menu');
+        });
     }
 
     loadProgress() {
@@ -541,6 +609,9 @@ class App {
         this.renderRankingList('rankingScoreList', Storage.getRankingsByScore(), 'score', true);
         this.renderRankingList('rankingDeathsList', Storage.getRankingsByDeaths(), 'deaths', false);
         this.renderRankingList('rankingMovementsList', Storage.getRankingsByMovements(), 'movements', false);
+        this.renderRankingList('viewRankingScoreList', Storage.getRankingsByScore(), 'score', true);
+        this.renderRankingList('viewRankingDeathsList', Storage.getRankingsByDeaths(), 'deaths', false);
+        this.renderRankingList('viewRankingMovementsList', Storage.getRankingsByMovements(), 'movements', false);
     }
 
     renderRankingList(containerId, rankings, metric, isScore) {
@@ -584,15 +655,19 @@ class App {
     }
 
     setupRankingTabs() {
-        const tabs = document.querySelectorAll('.ranking-tab');
+        const container = document.getElementById('rankingContainer');
+        if (!container) return;
+        const tabs = container.querySelectorAll('.ranking-tab');
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
                 tabs.forEach(t => t.classList.remove('active'));
                 tab.classList.add('active');
 
-                document.querySelectorAll('.ranking-panel').forEach(p => p.classList.remove('active'));
+                const panels = container.querySelectorAll('.ranking-panel');
+                panels.forEach(p => p.classList.remove('active'));
                 const panelId = `ranking${tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)}`;
-                document.getElementById(panelId).classList.add('active');
+                const panel = document.getElementById(panelId);
+                if (panel) panel.classList.add('active');
             });
         });
     }
