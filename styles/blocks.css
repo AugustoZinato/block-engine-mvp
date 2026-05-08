@@ -115,7 +115,7 @@
     box-shadow: var(--shadow-glow-control);
 }
 
-/* ── Repeat block: C-bracket structure ── */
+/* ── Repeat block: Clean C-bracket structure ── */
 .block-repeat {
     display: flex;
     flex-direction: column;
@@ -128,8 +128,7 @@
 }
 
 .block-repeat > .repeat-head,
-.block-repeat > .repeat-body,
-.block-repeat > .repeat-foot {
+.block-repeat > .repeat-body {
     pointer-events: auto;
 }
 
@@ -149,19 +148,6 @@
     z-index: 2;
 }
 
-.repeat-head::after {
-    content: "";
-    position: absolute;
-    bottom: -6px;
-    left: var(--spacing-md);
-    width: 24px;
-    height: 6px;
-    background: var(--color-control);
-    border: 2px solid var(--color-control-dark);
-    border-top: none;
-    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-}
-
 .repeat-head .block-icon {
     color: var(--color-control-dark);
 }
@@ -176,30 +162,10 @@
     display: flex;
     flex-direction: row;
     min-height: 36px;
-    margin-left: var(--spacing-md);
     position: relative;
-}
-
-.repeat-body::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: var(--color-control);
-    border-left: 2px solid var(--color-control-dark);
-    border-right: 2px solid var(--color-control-dark);
-    border-radius: 2px 0 0 2px;
-}
-
-.repeat-foot {
-    height: 8px;
-    margin-left: var(--spacing-md);
-    background: var(--color-control);
-    border: 2px solid var(--color-control-dark);
-    border-top: none;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    /* Remove margin-left to align bar with left edge of head */
+    margin-left: -2px;
+    padding-left: 2px;
 }
 
 /* Nested block container inside repeat body */
@@ -208,10 +174,10 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    margin-left: var(--spacing-sm);
-    padding: var(--spacing-xs) 0;
+    padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) calc(var(--spacing-md) - 4px);
     gap: var(--spacing-xs);
     min-height: 28px;
+    margin-left: 4px;
 }
 
 .block-children:empty {
@@ -219,6 +185,7 @@
     border: 2px dashed rgba(255, 140, 0, 0.3);
     border-radius: var(--radius-sm);
     margin: var(--spacing-xs) 0;
+    padding-left: var(--spacing-md);
 }
 
 .block-children:empty::after {
