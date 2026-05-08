@@ -144,15 +144,37 @@ export class WorkspaceManager {
     reorderBlock(blockElement, insertIndex) {
         if (!blockElement) return;
 
-        const existingBlocks = this.getBlocks();
-        const currentIndex = existingBlocks.indexOf(blockElement);
+        // Check if it's a direct child of workspace (top-level block)
+        const isTopLevel = this.workspace.contains(blockElement) && 
+            blockElement.parentElement === this.workspace;
 
-        if (currentIndex === -1) return;
+        if (isTopLevel) {
+            const existingBlocks = this.getBlocks();
+            const currentIndex = existingBlocks.indexOf(blockElement);
 
-        if (insertIndex !== null && insertIndex !== undefined && insertIndex !== currentIndex && insertIndex !== currentIndex + 1) {
-            const blocks = this.getBlocks();
-            if (insertIndex < blocks.length) {
-                this.workspace.insertBefore(blockElement, blocks[insertIndex]);
+            if (currentIndex === -1) return;
+
+            if (insertIndex !== null && insertIndex !== undefined && insertIndex !== currentIndex && insertIndex !== currentIndex + 1) {
+                const blocks = this.getBlocks();
+                if (insertIndex < blocks.length) {
+                    this.workspace.insertBefore(blockElement, blocks[insertIndex]);
+                } else {
+                    this.workspace.appendChild(blockElement);
+                }
+                this.saveToStorage();
+            }
+        } else {
+            // It's a nested block - move it to the workspace (top level)
+            const existingBlocks = this.getBlocks();
+            let targetBlock = null;
+            
+            if (insertIndex !== null && insertIndex !== undefined && insertIndex < existingBlocks.length) {
+                targetBlock = existingBlocks[insertIndex];
+            }
+
+            // Remove from current parent and add to workspace
+            if (targetBlock) {
+                this.workspace.insertBefore(blockElement, targetBlock);
             } else {
                 this.workspace.appendChild(blockElement);
             }
