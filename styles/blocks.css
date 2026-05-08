@@ -204,6 +204,7 @@
     flex-direction: column;
     border: 1px solid var(--color-border-purple);
     position: relative;
+    min-height: 0;
 }
 
 .workspace-header {

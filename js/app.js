@@ -284,6 +284,11 @@ class App {
 
         document.getElementById('modalBtnPrimary').addEventListener('click', () => this.handleModalPrimary());
         document.getElementById('modalBtnSecondary').addEventListener('click', () => this.handleModalSecondary());
+
+        document.getElementById('btnBackToMenu').addEventListener('click', () => {
+            if (this.runner.isRunning) return;
+            this.showView('menu');
+        });
     }
 
     showView(viewName) {

@@ -40,7 +40,10 @@ export class Stage {
     }
 
     renderGrid() {
+        const actor = this.actorElement;
+        actor.remove();
         this.gridElement.innerHTML = '';
+        this.gridElement.appendChild(actor);
 
         for (let y = 0; y < this.gridSize; y++) {
             for (let x = 0; x < this.gridSize; x++) {
@@ -90,7 +93,7 @@ export class Stage {
                         cell.classList.add('path', 'enemy');
                         const enemyIcon = document.createElement('span');
                         enemyIcon.className = 'material-symbols-outlined';
-                        enemyIcon.textContent = 'swords';
+                        enemyIcon.textContent = 'skull';
                         cell.appendChild(enemyIcon);
                         break;
                     case 'boss':
@@ -111,14 +114,8 @@ export class Stage {
 
     updateActorPosition() {
         const cellSize = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cell-size')) || 48;
-        const gridRect = this.gridElement.getBoundingClientRect();
-        const stageRect = this.gridElement.closest('.stage').getBoundingClientRect();
-
-        const offsetX = gridRect.left - stageRect.left;
-        const offsetY = gridRect.top - stageRect.top;
-
-        this.actorElement.style.left = `${offsetX + this.player.x * (cellSize + 1)}px`;
-        this.actorElement.style.top = `${offsetY + this.player.y * (cellSize + 1)}px`;
+        this.actorElement.style.left = `${this.player.x * cellSize}px`;
+        this.actorElement.style.top = `${this.player.y * cellSize}px`;
     }
 
     async movePlayer(direction) {

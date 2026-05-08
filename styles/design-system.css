@@ -256,8 +256,16 @@ body {
     grid-template-columns: 20% 50% 30%;
     gap: var(--spacing-md);
     padding: var(--spacing-md);
-    height: calc(100vh - 60px);
+    flex: 1;
     min-height: 0;
+    overflow: hidden;
+}
+
+#gameWrapper {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 /* Custom scrollbar */
@@ -278,7 +286,6 @@ body {
 @media (max-width: 1024px) {
     .app-container {
         grid-template-columns: 1fr;
-        height: auto;
         overflow-y: auto;
         padding-bottom: 120px;
     }
