@@ -166,6 +166,34 @@
     /* Remove margin-left to align bar with left edge of head */
     margin-left: -2px;
     padding-left: 2px;
+    padding-bottom: 12px;
+}
+
+/* Vertical bar on the left - continuous from head */
+.repeat-body::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 8px;
+    width: 4px;
+    background: var(--color-control);
+    border: 2px solid var(--color-control-dark);
+    border-radius: 0 0 0 var(--radius-md);
+}
+
+/* Bottom bar on the left side */
+.repeat-body::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 4px;
+    height: 12px;
+    background: var(--color-control);
+    border: 2px solid var(--color-control-dark);
+    border-top: none;
+    border-radius: 0 0 0 var(--radius-md);
 }
 
 /* Nested block container inside repeat body */
