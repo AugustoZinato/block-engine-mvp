@@ -155,6 +155,63 @@ node server.js
 2. **Ranking save**: Now saves automatically on every level completion
 3. **Move count**: Only counts movement blocks (not attack/repeat)
 
+### Features Implemented (Session 07/05/2026)
+
+#### 1. Block Nesting System - Repeat Blocks
+- **Repeat blocks** now support nesting of child blocks (similar to Scratch)
+- Created a three-part structure for repeat blocks in workspace:
+  - `.repeat-head`: Header with icon, label, and input for iteration count
+  - `.repeat-body`: Container for vertical bar and children slot
+  - `.block-children`: Slot where child blocks are dropped
+- **Visual C-bracket design**: Clean "C" shape that embraces child blocks
+  - Left vertical bar connects from head down to bottom
+  - Bottom left corner rounded bar completes the frame
+  - Removed middle pin/connector for cleaner look
+
+#### 2. Drag & Drop Enhancements
+- **Drop into repeat**: Drag blocks from palette directly into repeat block's `.block-children` container
+- **Drag from workspace**: Move existing blocks into repeat blocks
+- **Drag-over feedback**: Visual highlight when dragging over repeat children area
+- **Remove from parent**: Drag blocks out of repeat blocks back to workspace
+- **Delete nested blocks**: Drag nested blocks to trash zone to delete
+
+#### 3. Parser Updates
+- Recursive parsing of nested blocks using `parseBlocks(container)`
+- Each repeat block now contains a `children` array with nested commands
+- Support for multiple children inside repeat (not just one)
+
+#### 4. Workspace Improvements
+- **Left alignment**: Workspace blocks now align to the left (`align-items: flex-start`)
+- **Block counting**: Both top-level and nested blocks count toward total
+- **Storage**: Hierarchical block data saved/loaded with nested children
+
+#### 5. Palette Simplification
+- Repeat block in palette is now a single line (icon + label)
+- No input field in palette version - input only appears when placed in workspace
+
+#### 6. Kill Switch System (Emergency Stop)
+- **Runner state**: Added `dead` property to immediately halt execution
+- **kill() method**: New method that:
+  - Sets `dead = true` to stop all commands
+  - Aborts any running async operations via AbortController
+  - Calls `stage.freezePlayer()` to stop animations
+- **handleDefeat**: Now calls `runner.kill()` on death (hole fall or enemy collision)
+- **Player freezing**: Stage has `freezePlayer()` that:
+  - Removes all transitions/animations
+  - Adds `.frozen` CSS class (grayscale + reduced opacity)
+  - Disables pointer events
+- **resetPlayer**: Now calls `unfreezePlayer()` before repositioning
+
+#### 7. CSS Refinements
+- `.block-repeat`: Flex column layout, transparent background
+- `.repeat-head`: Orange background, border, rounded top corners
+- `.repeat-body::before`: Vertical left bar (4px width, orange)
+- `.repeat-body::after`: Bottom left corner bar (rounded)
+- `.block-children`: Container with left padding for children indentation
+- `.block-children:empty`: Shows "solte blocos aqui" placeholder
+- `.actor.frozen`: Grayscale + reduced opacity for dead player
+- Media query overrides for mobile to maintain repeat block structure
+
 ### Known Limitations
 - No backend: rankings are localStorage only (per browser)
 - No session save: use `/share` command to preserve conversation
