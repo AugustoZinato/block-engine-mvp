@@ -48,6 +48,10 @@
                     <span class="material-symbols-outlined" style="font-variation-settings:'FILL'1">play_arrow</span>
                     PLAY
                 </button>
+                <button id="menuContinueBtn" class="menu-btn menu-btn-continue" style="display:none;">
+                    <span class="material-symbols-outlined" style="font-variation-settings:'FILL'1">replay</span>
+                    CONTINUAR
+                </button>
                 <button id="menuRankingsBtn" class="menu-btn menu-btn-rankings">
                     <span class="material-symbols-outlined">leaderboard</span>
                     RANKINGS
@@ -167,7 +171,9 @@
                         <span class="material-symbols-outlined text-primary">forest</span>
                         <span id="stageLevelTitle">Level 1: Forest</span>
                     </h2>
-                    <div class="stage-level" id="stageLevel">PHASE 1</div>
+                    <button class="stage-level sound-toggle" id="soundToggle" title="Alternar música">
+                        <span class="material-symbols-outlined" id="soundIcon">volume_up</span>
+                    </button>
                 </div>
                 <div class="stage forest-stage" id="stage">
                     <div class="grid" id="grid">

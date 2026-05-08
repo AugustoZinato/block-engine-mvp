@@ -21,6 +21,7 @@
 
     --color-success: #22C55E;
     --color-danger: #EF4444;
+    --color-hole: #0d0508;
 
     --color-border: var(--color-border-purple);
     --color-border-light: var(--color-bg-light);

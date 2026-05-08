@@ -135,6 +135,16 @@ body {
     color: white;
 }
 
+.menu-btn-continue {
+    background: #2d7a2d;
+    color: white;
+    margin-bottom: var(--spacing-sm);
+}
+
+.menu-btn-continue:hover {
+    background: #3a9e3a;
+}
+
 /* Rankings view */
 .rankings-view-content {
     flex: 1;

@@ -214,7 +214,9 @@ node server.js
 - Media query overrides for mobile to maintain repeat block structure
 
 ### Level Generation (levelGenerator.js)
-Levels are procedurally generated with seeded RNG (seed = levelNumber × 1337 + attempt):
+Levels are procedurally generated with **per-session seeded RNG** (seed = levelNumber × 1337 + random sessionSeed):
+- Each click of **Play** generates a new `sessionSeed` and clears the level cache — every new game has unique maps
+- Within a session, levels are deterministic (re-entering a level gives the same map)
 - **Difficulty**: `Math.min((levelNumber - 1) / 30, 1.5)` — scales continuously through all 50 levels
 - **Walls**: `2 + floor(difficulty × 8)` clusters, each 1-3 cells (range: 2-14 clusters)
 - **Holes**: `floor(1 + difficulty × 4)` cells (range: 1-7)

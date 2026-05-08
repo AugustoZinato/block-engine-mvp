@@ -9,13 +9,19 @@ import { generateLevel } from './engine/levelGenerator.js';
 
 const MAX_LEVELS = 50;
 const levelCache = new Map();
+let sessionSeed = Date.now();
 
 function getLevel(index) {
     if (index < 0 || index >= MAX_LEVELS) return null;
     if (!levelCache.has(index)) {
-        levelCache.set(index, generateLevel(index + 1));
+        levelCache.set(index, generateLevel(index + 1, sessionSeed));
     }
     return levelCache.get(index);
+}
+
+function clearLevelCache() {
+    levelCache.clear();
+    sessionSeed = Date.now();
 }
 
 const SoundManager = {
@@ -77,6 +83,7 @@ class App {
         this.currentLevel = 0;
         this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
         this.playerName = '';
+        this.bgMuted = false;
         this.init();
     }
 
@@ -111,6 +118,7 @@ class App {
         this.setupStageCallbacks();
         this.setupRunnerCallbacks();
         this.setupEventListeners();
+        this.setupBgMusic();
         this.loadProgress();
         this.setupMenuListeners();
         this.setupRankingsViewListeners();
@@ -209,6 +217,13 @@ class App {
 
         document.getElementById('btnBackToMenu').addEventListener('click', () => {
             if (this.runner.isRunning) return;
+            this.pauseBgMusic();
+            this.workspaceManager.saveToStorage();
+            Storage.saveContinueState({
+                level: this.currentLevel,
+                stats: { ...this.stats },
+                stage: this.stage.getState()
+            });
             this.showView('menu');
         });
     }
@@ -222,6 +237,7 @@ class App {
         document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
         const target = document.getElementById(views[viewName]);
         if (target) target.classList.add('active');
+        if (viewName === 'menu') this.refreshMenu();
     }
 
     setupMenuListeners() {
@@ -245,8 +261,14 @@ class App {
             document.getElementById('playerName').value = name;
             this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
             this.currentLevel = 0;
+            Storage.clearContinueState();
+            clearLevelCache();
+            this.bgMuted = false;
+            document.getElementById('soundIcon').textContent = 'volume_up';
+            this.workspaceManager.clear();
             this.showView('game');
             this.loadLevel(this.currentLevel);
+            this.playBgMusic();
             this.updateUI();
             this.displayRankings();
             this.saveProgress();
@@ -255,6 +277,10 @@ class App {
         document.getElementById('menuRankingsBtn').addEventListener('click', () => {
             this.displayRankings();
             this.showView('rankings');
+        });
+
+        document.getElementById('menuContinueBtn').addEventListener('click', () => {
+            this.resumeFromContinue();
         });
     }
 
@@ -276,6 +302,70 @@ class App {
         document.getElementById('rankingsBackBtn').addEventListener('click', () => {
             this.showView('menu');
         });
+    }
+
+    refreshMenu() {
+        const continueState = Storage.loadContinueState();
+        const btn = document.getElementById('menuContinueBtn');
+        btn.style.display = continueState ? '' : 'none';
+    }
+
+    resumeFromContinue() {
+        const continueState = Storage.loadContinueState();
+        if (!continueState) return;
+
+        this.currentLevel = continueState.level;
+        this.playerName = document.getElementById('playerName').value || this.playerName;
+
+        this.showView('game');
+
+        if (continueState.stage) {
+            this.stats = { ...continueState.stats };
+            this.stage.restoreState(continueState.stage);
+            this.workspaceManager.restoreFromStorage();
+        } else {
+            this.loadLevel(this.currentLevel);
+        }
+
+        this.playBgMusic();
+
+        this.updateUI();
+        this.displayRankings();
+        this.saveProgress();
+    }
+
+    setupBgMusic() {
+        this.bgMusic = new Audio('sounds/som_aventura.mp3');
+        this.bgMusic.loop = true;
+        this.bgMusic.volume = 0.4;
+
+        document.getElementById('soundToggle').addEventListener('click', () => {
+            this.toggleBgMusic();
+        });
+    }
+
+    playBgMusic() {
+        if (!this.bgMuted && this.bgMusic.paused) {
+            this.bgMusic.play().catch(() => {});
+        }
+    }
+
+    pauseBgMusic() {
+        if (!this.bgMusic.paused) {
+            this.bgMusic.pause();
+        }
+    }
+
+    toggleBgMusic() {
+        this.bgMuted = !this.bgMuted;
+        const icon = document.getElementById('soundIcon');
+        if (this.bgMuted) {
+            this.bgMusic.pause();
+            icon.textContent = 'volume_off';
+        } else {
+            this.bgMusic.play().catch(() => {});
+            icon.textContent = 'volume_up';
+        }
     }
 
     loadProgress() {
@@ -443,6 +533,7 @@ class App {
     handleDefeat(message) {
         // Kill switch - stop all execution immediately
         this.runner.kill();
+        Storage.clearContinueState();
         
         SoundManager.playError();
         this.stats.deaths++;
@@ -516,7 +607,6 @@ class App {
 
         const levelNum = this.currentLevel + 1;
         document.getElementById('levelBadge').textContent = `Fase ${levelNum}`;
-        document.getElementById('stageLevel').textContent = `Fase ${levelNum}`;
         document.getElementById('stageLevelTitle').textContent = `Level ${levelNum}: ${getLevel(this.currentLevel).name}`;
         
         // Update objective info

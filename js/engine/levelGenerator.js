@@ -1,8 +1,8 @@
 const SIZE = 10;
 const MAX_ATTEMPTS = 100;
 
-export function generateLevel(levelNumber) {
-    const seed = levelNumber * 1337 + 42;
+export function generateLevel(levelNumber, sessionSeed = 42) {
+    const seed = levelNumber * 1337 + sessionSeed;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const result = tryGenerate(levelNumber, seed + attempt);
         if (result) return result;

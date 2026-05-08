@@ -60,6 +60,10 @@ export class Stage {
                         break;
                     case 'hole':
                         cell.classList.add('hole');
+                        const holeIcon = document.createElement('span');
+                        holeIcon.className = 'material-symbols-outlined hole-icon';
+                        holeIcon.textContent = 'trip_origin';
+                        cell.appendChild(holeIcon);
                         break;
                     case 'door':
                         cell.classList.add('door');
@@ -310,6 +314,48 @@ export class Stage {
 
     getCoinsCollected() {
         return this.coinsCollected;
+    }
+
+    getState() {
+        return {
+            player: { ...this.player },
+            map: this.map.map(row => [...row]),
+            coinsCollected: this.coinsCollected,
+            enemies: this.enemies.map(e => ({ ...e })),
+            boss: this.boss ? { ...this.boss } : null,
+            doorUnlocked: this.doorUnlocked,
+            levelComplete: this.levelComplete,
+            isBossBattle: this.isBossBattle
+        };
+    }
+
+    restoreState(state) {
+        this.map = state.map.map(row => [...row]);
+        this.player = { ...state.player };
+        this.coinsCollected = state.coinsCollected;
+        this.enemies = state.enemies.map(e => ({ ...e }));
+        this.boss = state.boss ? { ...state.boss } : null;
+        this.doorUnlocked = !!state.doorUnlocked;
+        this.levelComplete = !!state.levelComplete;
+        this.isBossBattle = !!state.isBossBattle;
+
+        this.renderGrid();
+        this.updateActorPosition();
+
+        if (this.doorUnlocked) {
+            for (let y = 0; y < this.gridSize; y++) {
+                for (let x = 0; x < this.gridSize; x++) {
+                    if (this.map[y][x] === 'door') {
+                        const cell = this.gridElement.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+                        if (cell) {
+                            cell.classList.add('unlocked');
+                            const icon = cell.querySelector('.material-symbols-outlined');
+                            if (icon) icon.textContent = 'door_open';
+                        }
+                    }
+                }
+            }
+        }
     }
 
     resetPlayer(startPos) {

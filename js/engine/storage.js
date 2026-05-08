@@ -89,9 +89,28 @@ export const Storage = {
         return [...ranking].sort((a, b) => a.movements - b.movements || b.level - a.level).slice(0, 10);
     },
 
+    saveContinueState(data) {
+        localStorage.setItem(`${STORAGE_PREFIX}continue`, JSON.stringify(data));
+    },
+
+    loadContinueState() {
+        const raw = localStorage.getItem(`${STORAGE_PREFIX}continue`);
+        if (!raw) return null;
+        try {
+            return JSON.parse(raw);
+        } catch {
+            return null;
+        }
+    },
+
+    clearContinueState() {
+        localStorage.removeItem(`${STORAGE_PREFIX}continue`);
+    },
+
     clearAll() {
         localStorage.removeItem(`${STORAGE_PREFIX}progress`);
         localStorage.removeItem(`${STORAGE_PREFIX}workspace`);
+        localStorage.removeItem(`${STORAGE_PREFIX}continue`);
         localStorage.removeItem(`${STORAGE_PREFIX}ranking`);
     }
 };

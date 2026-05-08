@@ -31,13 +31,33 @@
     font-weight: 700;
     color: var(--color-primary);
     background: var(--color-accent-purple);
-    /* padding: 2px 8px;
-    border-radius: var(--radius-full);
-    text-transform: uppercase;
-    letter-spacing: 0.05em; */
     padding: var(--spacing-xs) var(--spacing-sm);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border);
+}
+
+.sound-toggle {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+    font-family: inherit;
+    line-height: 1;
+}
+
+.sound-toggle .material-symbols-outlined {
+    font-size: 1.25rem;
+    font-variation-settings: 'FILL' 1;
+}
+
+.sound-toggle:hover {
+    background: var(--color-bg-elevated);
+    border-color: var(--color-primary);
+}
+
+.sound-toggle:active {
+    transform: scale(0.92);
 }
 
 /* Forest stage background */
@@ -104,7 +124,15 @@
 
 .cell.hole {
     background: var(--color-hole);
-    box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+    border: 1.5px solid #4a0e1e;
+    box-shadow: inset 0 0 16px rgba(200, 30, 60, 0.35);
+    position: relative;
+}
+
+.cell.hole .hole-icon {
+    font-size: 1.25rem;
+    color: #6b1528;
+    opacity: 0.8;
 }
 
 .cell.door {
