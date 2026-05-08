@@ -106,6 +106,7 @@ Levels defined in `app.js` as array of objects:
 ### Grid Cell Types
 - `wall` - Solid, blocks movement
 - `path` - Walkable
+- `start` - Player starting position (marker only, walkable)
 - `hole` - Instant death
 - `coin` - Collectible (+100 points)
 - `key` - Unlocks door, auto-collects
@@ -212,10 +213,18 @@ node server.js
 - `.actor.frozen`: Grayscale + reduced opacity for dead player
 - Media query overrides for mobile to maintain repeat block structure
 
-### Known Limitations
-- No backend: rankings are localStorage only (per browser)
-- No session save: use `/share` command to preserve conversation
-- Boss battle mechanics are simplified (basic HP system)
+### Level Generation (levelGenerator.js)
+Levels are procedurally generated with seeded RNG (seed = levelNumber × 1337 + attempt):
+- **Difficulty**: `Math.min((levelNumber - 1) / 30, 1.5)` — scales continuously through all 50 levels
+- **Walls**: `2 + floor(difficulty × 8)` clusters, each 1-3 cells (range: 2-14 clusters)
+- **Holes**: `floor(1 + difficulty × 4)` cells (range: 1-7)
+- **Coins**: `2 + random(0-2) + floor(difficulty × 4)` cells (range: 2-10)
+- **Enemies** (non-boss levels): `min(5, floor(difficulty × 5))` — placed 3+ cells from player
+- **Boss** (every 5th level): 2×3 multi-cell, HP = `2 + floor((levelNumber-1)/5)`, no regular enemies
+- **Connectivity**: BFS verifies player→key→door always reachable (holes excluded)
+- **Fallback**: Simple corridor-level if 100 generation attempts fail
+
+## Known Limitations
 
 ## Command Reference
 When working with this project:

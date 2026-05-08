@@ -5,6 +5,18 @@ import { DragDropManager } from './components/dragDrop.js';
 import { WorkspaceManager } from './components/workspace.js';
 import { PaletteManager } from './components/palette.js';
 import { Stage } from './components/Stage.js';
+import { generateLevel } from './engine/levelGenerator.js';
+
+const MAX_LEVELS = 50;
+const levelCache = new Map();
+
+function getLevel(index) {
+    if (index < 0 || index >= MAX_LEVELS) return null;
+    if (!levelCache.has(index)) {
+        levelCache.set(index, generateLevel(index + 1));
+    }
+    return levelCache.get(index);
+}
 
 const SoundManager = {
     context: null,
@@ -59,96 +71,6 @@ const SoundManager = {
         setTimeout(() => this.playTone(100, 0.15, 'sawtooth', 0.08), 100);
     }
 };
-
-const levels = [
-    {
-        name: 'Floresta Iniciante',
-        map: [
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
-            ['wall','start','path','path','coin','path','wall','coin','path','wall'],
-            ['wall','path','wall','wall','path','path','wall','path','wall','wall'],
-            ['wall','path','path','path','path','path','path','path','coin','wall'],
-            ['wall','wall','wall','path','wall','path','wall','wall','path','wall'],
-            ['wall','coin','path','path','wall','path','path','path','path','wall'],
-            ['wall','path','wall','wall','wall','wall','path','wall','path','wall'],
-            ['wall','path','path','path','path','path','path','wall','path','wall'],
-            ['wall','path','wall','coin','path','key','path','path','door','wall'],
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall']
-        ],
-        player: { x: 1, y: 1 }
-    },
-    {
-        name: 'Deserto da Chave',
-        map: [
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
-            ['wall','start','path','wall','coin','path','path','path','coin','wall'],
-            ['wall','path','path','wall','path','wall','wall','path','path','wall'],
-            ['wall','path','wall','path','path','wall','coin','path','wall','wall'],
-            ['wall','path','wall','wall','path','wall','path','path','path','wall'],
-            ['wall','path','path','path','path','path','wall','wall','path','wall'],
-            ['wall','wall','path','wall','wall','coin','path','key','path','wall'],
-            ['wall','coin','path','path','path','wall','wall','path','path','wall'],
-            ['wall','path','path','wall','path','path','path','path','door','wall'],
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall']
-        ],
-        player: { x: 1, y: 1 }
-    },
-    {
-        name: 'Masmorra dos Buracos',
-        map: [
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
-            ['wall','start','path','hole','coin','path','wall','coin','path','wall'],
-            ['wall','path','wall','path','path','path','wall','path','hole','wall'],
-            ['wall','path','path','path','hole','path','path','path','path','wall'],
-            ['wall','hole','wall','path','wall','wall','path','wall','path','wall'],
-            ['wall','coin','path','path','wall','coin','path','enemy','path','wall'],
-            ['wall','path','wall','hole','wall','path','wall','path','path','wall'],
-            ['wall','path','path','path','path','path','path','wall','path','wall'],
-            ['wall','path','wall','coin','path','key','path','path','door','wall'],
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall']
-        ],
-        player: { x: 1, y: 1 },
-        enemies: [{ x: 7, y: 5, defeated: false }]
-    },
-    {
-        name: 'Tundra Gelada',
-        map: [
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
-            ['wall','start','path','wall','coin','hole','path','enemy','coin','wall'],
-            ['wall','path','path','wall','path','path','wall','path','path','wall'],
-            ['wall','coin','wall','path','hole','path','path','path','hole','wall'],
-            ['wall','path','path','path','wall','wall','path','wall','path','wall'],
-            ['wall','path','wall','hole','path','coin','path','path','path','wall'],
-            ['wall','enemy','path','path','wall','path','wall','hole','path','wall'],
-            ['wall','path','wall','path','path','path','path','path','path','wall'],
-            ['wall','key','path','hole','path','coin','path','enemy','door','wall'],
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall']
-        ],
-        player: { x: 1, y: 1 },
-        enemies: [
-            { x: 7, y: 1, defeated: false },
-            { x: 1, y: 6, defeated: false },
-            { x: 7, y: 8, defeated: false }
-        ]
-    },
-    {
-        name: 'Boss Battle - Storm Wyrm',
-        map: [
-            ['wall','wall','wall','wall','wall','wall','wall','wall','wall','wall'],
-            ['wall','start','path','path','coin','path','path','path','path','wall'],
-            ['wall','path','wall','path','wall','wall','path','wall','path','wall'],
-            ['wall','path','wall','path','wall','wall','path','wall','path','wall'],
-            ['wall','path','path','path','path','path','path','path','path','wall'],
-            ['wall','path','wall','wall','coin','wall','wall','wall','path','wall'],
-            ['wall','path','path','path','path','path','path','path','path','wall'],
-            ['wall','path','wall','path','wall','wall','path','wall','path','wall'],
-            ['wall','path','wall','path','coin','wall','boss','boss','boss','wall'],
-            ['wall','wall','wall','wall','wall','wall','boss','boss','boss','wall']
-        ],
-        player: { x: 1, y: 1 },
-        boss: { x: 7, y: 8, hp: 3, maxHp: 3 }
-    }
-];
 
 class App {
     constructor() {
@@ -277,7 +199,7 @@ class App {
             }
         });
         document.getElementById('btnNextLevel').addEventListener('click', () => {
-            if (this.currentLevel < levels.length - 1) {
+            if (this.currentLevel < MAX_LEVELS - 1) {
                 this.loadLevel(this.currentLevel + 1);
             }
         });
@@ -384,12 +306,12 @@ class App {
     }
 
     loadLevel(index) {
-        if (index < 0 || index >= levels.length) return;
+        if (index < 0 || index >= MAX_LEVELS) return;
         this.currentLevel = index;
         this.stats.coins = 0;
         this.stats.keys = 0;
 
-        const levelData = levels[index];
+        const levelData = getLevel(index);
         const levelCopy = {
             name: levelData.name,
             map: levelData.map.map(row => [...row]),
@@ -479,10 +401,10 @@ class App {
             movements: this.stats.movements
         });
 
-        if (this.currentLevel < levels.length - 1) {
+        if (this.currentLevel < MAX_LEVELS - 1) {
             this.showMessage(
                 '🎉 Fase Completa!',
-                `Você completou "${levels[this.currentLevel].name}"! Pontuação: ${this.stats.score}`,
+                `Você completou "${getLevel(this.currentLevel).name}"! Pontuação: ${this.stats.score}`,
                 'Próxima Fase',
                 'Reiniciar Fase'
             );
@@ -536,7 +458,7 @@ class App {
 
         this._modalAction = () => {
             this.hideModal();
-            const levelData = levels[this.currentLevel];
+            const levelData = getLevel(this.currentLevel);
             this.stage.resetPlayer({ x: levelData.player.x, y: levelData.player.y });
             this.updateUI();
         };
@@ -544,7 +466,7 @@ class App {
         this._modalSecondaryAction = () => {
             this.hideModal();
             this.workspaceManager.clear();
-            const levelData = levels[this.currentLevel];
+            const levelData = getLevel(this.currentLevel);
             this.stage.resetPlayer({ x: levelData.player.x, y: levelData.player.y });
             this.updateUI();
         };
@@ -595,10 +517,10 @@ class App {
         const levelNum = this.currentLevel + 1;
         document.getElementById('levelBadge').textContent = `Fase ${levelNum}`;
         document.getElementById('stageLevel').textContent = `Fase ${levelNum}`;
-        document.getElementById('stageLevelTitle').textContent = `Level ${levelNum}: ${levels[this.currentLevel].name}`;
+        document.getElementById('stageLevelTitle').textContent = `Level ${levelNum}: ${getLevel(this.currentLevel).name}`;
         
         // Update objective info
-        const levelData = levels[this.currentLevel];
+        const levelData = getLevel(this.currentLevel);
         const coinCount = levelData.map.flat().filter(c => c === 'coin').length;
         const keyCount = levelData.map.flat().filter(c => c === 'key').length;
         document.getElementById('objectiveCoins').textContent = `${this.stats.coins}/${coinCount}`;
