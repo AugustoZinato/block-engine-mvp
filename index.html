@@ -73,14 +73,13 @@
                 </div>
                 <h1>Dungeon Coder</h1>
                 <span class="level-badge" id="levelBadge">Fase 1</span>
+                <span class="star-display" id="starDisplay">
+                    <span class="star" id="headerStar1">☆</span>
+                    <span class="star" id="headerStar2">☆</span>
+                    <span class="star" id="headerStar3">☆</span>
+                </span>
             </div>
-            <!-- Mobile stats -->
-            <div class="header-stats">
-                <div class="stat">
-                    <span class="material-symbols-outlined text-yellow-400 text-sm">star</span>
-                    <span class="text-xs font-headline-md text-yellow-400" id="scoreStat">0</span>
-                </div>
-            </div>
+
             <div class="header-player hidden lg:flex">
                 <input type="text" id="playerName" placeholder="Seu nome" maxlength="20">
             </div>
@@ -214,32 +213,7 @@
             </section>
         </main>
 
-        <!-- Ranking / Leaderboard -->
-        <!-- <section class="ranking-container" id="rankingContainer">
-            <h2 class="ranking-title">
-                <span class="material-symbols-outlined text-primary text-sm">leaderboard</span>
-                Global Ranking
-            </h2>
-            <div class="ranking-tabs">
-                <button class="ranking-tab active" data-tab="score">Score</button>
-                <button class="ranking-tab" data-tab="deaths">Deaths</button>
-                <button class="ranking-tab" data-tab="movements">Movements</button>
-            </div>
-            <div class="ranking-content" id="rankingContent">
-                <div class="ranking-panel active" id="rankingScore">
-                    <h3>📊 Highest Score</h3>
-                    <div class="ranking-list" id="rankingScoreList"></div>
-                </div>
-                <div class="ranking-panel" id="rankingDeaths">
-                    <h3>💀 Fewest Deaths</h3>
-                    <div class="ranking-list" id="rankingDeathsList"></div>
-                </div>
-                <div class="ranking-panel" id="rankingMovements">
-                    <h3>🎯 Fewest Movements</h3>
-                    <div class="ranking-list" id="rankingMovementsList"></div>
-                </div>
-            </div>
-        </section> -->
+
 
         <!-- Mobile Run Button Overlay -->
         <div class="run-button-fixed">
@@ -286,6 +260,12 @@
         <div class="modal-overlay" id="modalOverlay" hidden>
             <div class="modal" id="modal">
                 <h2 id="modalTitle"></h2>
+                <div class="modal-stars" id="modalStars">
+                    <span class="star star-lg" id="modalStar1">☆</span>
+                    <span class="star star-lg" id="modalStar2">☆</span>
+                    <span class="star star-lg" id="modalStar3">☆</span>
+                </div>
+                <div class="record-badge hidden" id="recordBadge">🏆 Novo Recorde!</div>
                 <p id="modalMessage"></p>
                 <div class="modal-actions">
                     <button class="btn btn-play" id="modalBtnPrimary"></button>
@@ -318,6 +298,16 @@
                     <span class="material-symbols-outlined text-primary" style="color:var(--color-primary);font-size:1.5rem;">leaderboard</span>
                     Global Rankings
                 </h2>
+                <div class="ranking-mode-selector" id="rankingModeSelector">
+                    <button id="rankGlobalBtn" class="rank-mode-btn">🌍 Global</button>
+                    <div class="level-selector" id="viewLevelSelector">
+                        <button id="viewRankFirstBtn" class="rank-nav-btn" title="Primeira fase">«</button>
+                        <button id="viewRankPrevBtn" class="rank-nav-btn" title="Anterior">‹</button>
+                        <span id="viewRankLevelDisplay" class="rank-level-display">Fase 1</span>
+                        <button id="viewRankNextBtn" class="rank-nav-btn" title="Próxima">›</button>
+                        <button id="viewRankLastBtn" class="rank-nav-btn" title="Última fase">»</button>
+                    </div>
+                </div>
                 <div class="ranking-tabs">
                     <button class="ranking-tab active" data-tab="score" data-view="score">Score</button>
                     <button class="ranking-tab" data-tab="deaths" data-view="deaths">Deaths</button>
