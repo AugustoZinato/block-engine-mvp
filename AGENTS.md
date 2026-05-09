@@ -23,15 +23,20 @@ block-engine-mvp/
 │   └── animations.css      # CSS animations
 └── js/
     ├── app.js              # Main orchestrator, initializes all modules
+    ├── actors/
+    │   └── player.js       # RPG attributes (HP, ATK, DEF, potions)
+    ├── ui/
+    │   ├── modals.js        # Promise-based async modal manager
+    │   └── dashboard.js     # HUD with HP bar, stats, potion button
     ├── engine/
     │   ├── parser.js       # Converts DOM tree → command array
     │   ├── runner.js       # Async command executor (async/await)
-    │   ├── storage.js      # localStorage wrapper (progress, workspace, rankings, stars)
+    │   ├── storage.js      # localStorage wrapper (progress, workspace, rankings, stars, attributes)
     │   └── levelGenerator.js # Procedural level generation (50 levels)
     └── components/
         ├── dragDrop.js     # HTML5 Drag & Drop manager
         ├── workspace.js    # Workspace block stack manager
-        ├── Stage.js        # Grid, actor, collisions, game mechanics
+        ├── Stage.js        # Grid, actor, collisions, chests, game mechanics
         └── palette.js      # Block palette manager
 ```
 
@@ -66,11 +71,13 @@ async executeCommand(command) {
 All persistence goes through `Storage` module in `js/engine/storage.js`:
 - `saveProgress()` / `loadProgress()` - level, stats, player name
 - `saveWorkspace()` / `loadWorkspace()` - block stack
-- `addRankingEntry()` / `getRankingsByScore/Deaths/Movements()` - rankings
-- `getRankingsByScoreForLevel(level)` - per-level ranking filtering
-- `getAggregatedRankingsByScore/Deaths/Movements()` - global aggregated rankings (summed per player)
+- `addRankingEntry()` / `getRankingsByScore/Blocks/Movements()` - rankings (Deaths replaced by Blocks)
+- `getRankingsByScoreForLevel(level)` / `getRankingsByBlocksForLevel(level)` - per-level ranking filtering
+- `getAggregatedRankingsByScore/Blocks/Movements()` - global aggregated rankings (summed per player)
 - `saveStars(level, data)` / `loadStars()` / `getLevelStars(level)` - star progression
 - `calculateLevelBenchmark(levelData)` - BFS-based optimal moves and max score for comparison
+- `playerStats` in `saveProgress()`/`loadProgress()` - RPG attributes persistence
+- `agentica_chest_tip_shown` - flag for one-time chest tooltip
 
 ## Coding Standards
 
@@ -119,6 +126,7 @@ Levels defined in `app.js` as array of objects:
 - `door` - Level exit (requires key)
 - `enemy` - Defeatable with attack block
 - `boss` - Multi-cell, requires multiple hits
+- `chest` - Random loot (sword/armor/potion)
 
 ### Scoring System
 - Coin: +100 points
@@ -275,7 +283,60 @@ Levels are procedurally generated with **per-session seeded RNG** (seed = levelN
 - `.level-selector.disabled` state when Global mode is active
 - `.ranking-comparison` text for per-level benchmark display
 
+### Features Implemented (Session 09/05/2026)
+
+#### 1. RPG Stats System
+- **File**: `js/actors/player.js`
+- `PlayerStats` class: `hp`, `maxHp`, `attack`, `defense`, `potions` properties
+- `takeDamage(amount)`: Defense absorbs first, excess reduces HP
+- `usePotion()`: Consumes 1 potion, heals 1 HP (capped at maxHp)
+- `reset()`: Restores default values (HP=5, ATK=1, DEF=1, potions=0)
+- Serialized via `toJSON()`, persisted in localStorage
+
+#### 2. Chest System
+- **Files**: `js/components/Stage.js`, `styles/stage.css`
+- Chest spawns every 3 levels (excluding boss levels), placed on random `path` cell
+- 3 items with 33% chance each: sword (+1 ATK), armor (+1 DEF), potion (+1 inventory)
+- Collection triggers modal via Promise that pauses runner execution
+- Visual: gold pulsating icon (`inventory_2` Material Symbol) with `chestFloat` animation
+
+#### 3. Damage Mechanics
+- Enemy collision: 1 raw damage → defense absorbs, excess to HP
+- Boss collision: 3 raw damage → defense absorbs, excess to HP
+- Hole: Instant death (unchanged)
+- HP persists between levels, all stats reset on death/new game
+
+#### 4. UI Components
+- **Dashboard** (`js/ui/dashboard.js`): HUD with color-coded HP bar, ATK/DEF display, potion button, `damageFlash()` animation
+- **ModalManager** (`js/ui/modals.js`): Promise-based modal system that pauses/resumes runner via `await`
+- Potion button disabled while runner is executing
+
+#### 5. Visual Feedback
+- `healGlow` animation on actor when potion is used
+- `damageFlash` red flash on HUD when damaged
+- `chestFloat` pulsating animation on chest cells
+- One-time chest tooltip toast (`agentica_chest_tip_shown` flag)
+- Stage legend updated with 🧰 Chest icon
+
+#### 6. Blocks Ranking Category (replaces Deaths)
+- **Files**: `js/app.js`, `js/engine/storage.js`, `index.html`
+- Deaths tab removed from rankings UI; replaced by "Blocos" (block count in workspace at victory)
+- Lower block count = better rank, incentivizing efficient block-based solutions
+- `getRankingsByBlocks()` — global sort ascending by `blocks`
+- `getRankingsByBlocksForLevel(level)` — per-level filter + sort
+- `getAggregatedRankingsByBlocks()` — grouped by player, summed blocks
+- Block count captured via `workspaceManager.getBlockCount()` at top of `handleVictory()` (before `workspaceManager.clear()`)
+- Mock data updated: Kenji 3-6 blocks, Mori 6-10 blocks
+- Backward compatibility: `?? 999` fallback for old entries without blocks field
+
 ## Known Limitations
+
+### RPG System
+- PlayerStats only encodes base attributes (no equipment slots yet)
+- Chest items are purely additive (no diminishing returns on attack/defense)
+- No visual indicator on the grid of which item was inside a chest (only modal text)
+- Attack attribute is cosmetic for now (not used in damage calculation — enemy collision always deals 1 damage)
+- Potion count is capped only by inventory (no maximum carry limit enforced besides what's collected)
 
 ## Command Reference
 When working with this project:

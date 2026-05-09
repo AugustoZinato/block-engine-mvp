@@ -626,6 +626,7 @@ class App {
     }
 
     handleVictory() {
+        const blockCount = this.workspaceManager.getBlockCount();
         this.runner.stop();
         this.workspaceManager.clear();
         SoundManager.playVictory();
@@ -642,7 +643,8 @@ class App {
             score: this.stats.score,
             level: this.currentLevel + 1,
             deaths: this.stats.deaths,
-            movements: this.stats.movements
+            movements: this.stats.movements,
+            blocks: blockCount
         });
 
         // Calculate stars
@@ -882,11 +884,11 @@ class App {
 
         if (this.rankMode === 'global') {
             this.renderRankingList('viewRankingScoreList', Storage.getAggregatedRankingsByScore(), 'score', true);
-            this.renderRankingList('viewRankingDeathsList', Storage.getAggregatedRankingsByDeaths(), 'deaths', false);
+            this.renderRankingList('viewRankingBlocksList', Storage.getAggregatedRankingsByBlocks(), 'blocks', false);
             this.renderRankingList('viewRankingMovementsList', Storage.getAggregatedRankingsByMovements(), 'movements', false);
         } else {
             this.renderRankingList('viewRankingScoreList', Storage.getRankingsByScoreForLevel(this.rankLevel), 'score', true, this.rankLevel);
-            this.renderRankingList('viewRankingDeathsList', Storage.getRankingsByDeathsForLevel(this.rankLevel), 'deaths', false, this.rankLevel);
+            this.renderRankingList('viewRankingBlocksList', Storage.getRankingsByBlocksForLevel(this.rankLevel), 'blocks', false, this.rankLevel);
             this.renderRankingList('viewRankingMovementsList', Storage.getRankingsByMovementsForLevel(this.rankLevel), 'movements', false, this.rankLevel);
         }
     }
@@ -924,8 +926,8 @@ class App {
             let valueText = '';
             if (isScore) {
                 valueText = `${entry.score} pts`;
-            } else if (metric === 'deaths') {
-                valueText = `${entry.deaths} mortes`;
+            } else if (metric === 'blocks') {
+                valueText = `${entry.blocks ?? 0} blocos`;
             } else {
                 valueText = `${entry.movements} movimentos`;
             }
@@ -939,8 +941,8 @@ class App {
                 } else if (metric === 'movements' && benchmark.optimalMoves > 0) {
                     const pct = Math.round((benchmark.optimalMoves / Math.max(entry.movements, 1)) * 100);
                     comparisonHtml = `<div class="ranking-comparison">🎯 ${Math.min(pct, 100)}% de eficiência (Ótimo: ${benchmark.optimalMoves} mov.)</div>`;
-                } else if (metric === 'deaths') {
-                    comparisonHtml = `<div class="ranking-comparison">${entry.deaths === 0 ? '✅ Perfeito, sem mortes!' : `💀 ${entry.deaths} mortes`}</div>`;
+                } else if (metric === 'blocks') {
+                    comparisonHtml = `<div class="ranking-comparison">🏗️ ${entry.blocks ?? 0} blocos (menor é melhor)</div>`;
                 }
             }
 

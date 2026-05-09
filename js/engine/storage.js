@@ -1,14 +1,14 @@
 const STORAGE_PREFIX = 'agentica_';
 
 const MOCK_RANKINGS = [
-    { name: 'Kenji', level: 1, deaths: 0, movements: 8,  score: 1200,  date: 'Mock', perfect: true },
-    { name: 'Kenji', level: 2, deaths: 0, movements: 10, score: 2600,  date: 'Mock', perfect: true },
-    { name: 'Kenji', level: 3, deaths: 0, movements: 12, score: 4100,  date: 'Mock', perfect: true },
-    { name: 'Kenji', level: 4, deaths: 0, movements: 14, score: 5700,  date: 'Mock', perfect: true },
-    { name: 'Kenji', level: 5, deaths: 0, movements: 18, score: 10000, date: 'Mock', perfect: true },
-    { name: 'Mori',  level: 1, deaths: 2, movements: 15, score: 800,   date: 'Mock' },
-    { name: 'Mori',  level: 2, deaths: 3, movements: 22, score: 1800,  date: 'Mock' },
-    { name: 'Mori',  level: 3, deaths: 5, movements: 30, score: 3000,  date: 'Mock' }
+    { name: 'Kenji', level: 1, deaths: 0, movements: 8,  score: 1200,  date: 'Mock', perfect: true, blocks: 3 },
+    { name: 'Kenji', level: 2, deaths: 0, movements: 10, score: 2600,  date: 'Mock', perfect: true, blocks: 4 },
+    { name: 'Kenji', level: 3, deaths: 0, movements: 12, score: 4100,  date: 'Mock', perfect: true, blocks: 4 },
+    { name: 'Kenji', level: 4, deaths: 0, movements: 14, score: 5700,  date: 'Mock', perfect: true, blocks: 5 },
+    { name: 'Kenji', level: 5, deaths: 0, movements: 18, score: 10000, date: 'Mock', perfect: true, blocks: 6 },
+    { name: 'Mori',  level: 1, deaths: 2, movements: 15, score: 800,   date: 'Mock', blocks: 6 },
+    { name: 'Mori',  level: 2, deaths: 3, movements: 22, score: 1800,  date: 'Mock', blocks: 8 },
+    { name: 'Mori',  level: 3, deaths: 5, movements: 30, score: 3000,  date: 'Mock', blocks: 10 }
 ];
 
 function bfsOptimalMoves(map, startX, startY, targetX, targetY) {
@@ -149,6 +149,21 @@ export const Storage = {
             .slice(0, 10);
     },
 
+    getRankingsByBlocks() {
+        const ranking = this.loadRanking();
+        return [...ranking]
+            .sort((a, b) => (a.blocks ?? 999) - (b.blocks ?? 999) || b.level - a.level)
+            .slice(0, 10);
+    },
+
+    getRankingsByBlocksForLevel(level) {
+        const ranking = this.loadRanking();
+        return [...ranking]
+            .filter(e => e.level === level)
+            .sort((a, b) => (a.blocks ?? 999) - (b.blocks ?? 999) || b.level - a.level)
+            .slice(0, 10);
+    },
+
     // Aggregated rankings (sum of all levels per player)
     getAggregatedRankingsByScore() {
         const ranking = this.loadRanking();
@@ -196,6 +211,22 @@ export const Storage = {
             if (!entry.perfect) grouped[entry.name].perfect = false;
         }
         return Object.values(grouped).sort((a, b) => a.movements - b.movements || b.score - a.score).slice(0, 10);
+    },
+
+    getAggregatedRankingsByBlocks() {
+        const ranking = this.loadRanking();
+        const grouped = {};
+        for (const entry of ranking) {
+            if (!grouped[entry.name]) {
+                grouped[entry.name] = { name: entry.name, score: 0, blocks: 0, movements: 0, levels: 0, perfect: true };
+            }
+            grouped[entry.name].score += entry.score || 0;
+            grouped[entry.name].blocks += entry.blocks || 0;
+            grouped[entry.name].movements += entry.movements || 0;
+            grouped[entry.name].levels++;
+            if (!entry.perfect) grouped[entry.name].perfect = false;
+        }
+        return Object.values(grouped).sort((a, b) => (a.blocks ?? 999) - (b.blocks ?? 999) || b.score - a.score).slice(0, 10);
     },
 
     // Stars system
