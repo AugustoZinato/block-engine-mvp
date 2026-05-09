@@ -6,6 +6,7 @@
     flex-direction: column;
     border: 1px solid var(--color-border-purple);
     overflow-y: auto;
+    max-width: 100%;
 }
 
 .stage-header {
@@ -88,22 +89,17 @@
     padding: var(--spacing-md);
     position: relative;
     overflow: hidden;
-    /* aspect-ratio: 1;
-    width: 100%;
-    max-width: 400px;
-    margin: 0 auto;
-    box-shadow: var(--shadow-lg); */
+    max-width: 100%;
 }
 
 .stage .grid {
     display: grid;
     grid-template-columns: repeat(var(--grid-size), var(--cell-size));
     grid-template-rows: repeat(var(--grid-size), var(--cell-size));
-    /* width: 100%;
-    height: 100%;
-    gap: 0; */
     position: relative;
     z-index: 1;
+    max-width: 100%;
+    overflow: hidden;
 }
 
 .cell {
@@ -249,13 +245,7 @@
 
 /* Frozen state - character stops completely */
 .actor.frozen {
-    filter: grayscale(1) brightness(0.5);
-    opacity: 0.7;
-}
-
-.actor.frozen .actor-emoji {
-    transform: none;
-    animation: none;
+    pointer-events: none;
 }
 
 /* Objective info */
@@ -334,29 +324,74 @@
 
 @media (max-width: 1024px) {
     :root {
-        --cell-size: 40px;
+        --cell-size: 42px;
     }
 
     .stage {
         max-width: 100%;
+        padding: var(--spacing-sm);
+    }
+
+    .stage-container {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    :root {
+        --cell-size: 38px;
+    }
+
+    .stage {
+        padding: var(--spacing-xs);
+        border-width: 3px;
     }
 }
 
 @media (max-width: 640px) {
     :root {
-        --cell-size: 32px;
+        --cell-size: 36px;
     }
 
     .stage {
         padding: var(--spacing-sm);
-        border-width: 4px;
-    }
-
-    .stage-legend {
-        gap: var(--spacing-xs);
+        border-width: 3px;
     }
 
     .cell .material-symbols-outlined {
         font-size: 1rem !important;
+    }
+}
+
+@media (max-width: 480px) {
+    :root {
+        --cell-size: 32px;
+    }
+
+    .stage {
+        padding: var(--spacing-xs);
+        border-width: 2px;
+    }
+
+    .stage-header {
+        padding: var(--spacing-xs) var(--spacing-sm);
+        margin-bottom: var(--spacing-xs);
+    }
+
+    .stage-header h2 {
+        font-size: 0.8rem;
+    }
+
+    .cell .material-symbols-outlined {
+        font-size: 0.85rem !important;
+    }
+
+    .objective-info {
+        padding: var(--spacing-sm);
+        margin-top: var(--spacing-xs);
+    }
+
+    .objective-info p {
+        font-size: 0.7rem;
     }
 }

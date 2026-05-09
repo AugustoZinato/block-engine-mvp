@@ -531,6 +531,8 @@ class App {
 
         if (commands.length === 0) {
             this.showMessage('Nenhum bloco!', 'Adicione blocos ao workspace antes de executar.');
+            this._modalAction = () => this.hideModal();
+            this._modalSecondaryAction = null;
             return;
         }
 
@@ -561,6 +563,8 @@ class App {
     }
 
     handleVictory() {
+        this.runner.stop();
+        this.workspaceManager.clear();
         SoundManager.playVictory();
         this.stats.score += 500;
         this.stats.movements += this.currentRunMovements || 0;
@@ -611,6 +615,7 @@ class App {
         }
 
         // Animate stars in modal and show record badge
+        document.getElementById('modalStars').classList.remove('hidden');
         setTimeout(() => this.animateModalStars(earnedStars, starResult?.isRecord), 300);
 
         this.saveProgress();
@@ -685,6 +690,10 @@ class App {
         document.getElementById('modalTitle').textContent = title;
         document.getElementById('modalMessage').textContent = message;
         document.getElementById('modalBtnPrimary').textContent = primaryBtn;
+
+        // Hide stars & record badge by default (only shown in victory)
+        document.getElementById('modalStars').classList.add('hidden');
+        document.getElementById('recordBadge').classList.add('hidden');
 
         const secondaryBtnEl = document.getElementById('modalBtnSecondary');
         if (secondaryBtn) {

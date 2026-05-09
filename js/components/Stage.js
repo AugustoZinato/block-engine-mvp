@@ -295,6 +295,8 @@ export class Stage {
         if (cell) {
             cell.classList.add('collect');
             setTimeout(() => {
+                const icons = cell.querySelectorAll('.material-symbols-outlined');
+                icons.forEach(icon => icon.remove());
                 cell.className = 'cell path';
             }, 400);
         }
