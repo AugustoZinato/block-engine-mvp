@@ -11,21 +11,23 @@ export class Stage {
         this.isBossBattle = false;
         this.doorUnlocked = false;
         this.levelComplete = false;
-        this.onCoinCollect = null;
-        this.onKeyCollect = null;
-        this.onDoorUnlock = null;
-        this.onHoleFall = null;
-        this.onEnemyCollision = null;
-        this.onBossDefeat = null;
-        this.onLevelComplete = null;
-        this.onAttack = null;
+    this.onCoinCollect = null;
+    this.onKeyCollect = null;
+    this.onDoorUnlock = null;
+    this.onHoleFall = null;
+    this.onEnemyCollision = null;
+    this.onBossCollision = null;
+    this.onBossDefeat = null;
+    this.onLevelComplete = null;
+    this.onAttack = null;
+    this.onChestCollect = null;
     }
 
     setCallbacks(callbacks) {
         Object.assign(this, callbacks);
     }
 
-    loadLevel(levelData) {
+    loadLevel(levelData, levelIndex = 0) {
         this.map = levelData.map.map(row => [...row]);
         this.player = { x: levelData.player.x, y: levelData.player.y };
         this.coinsCollected = 0;
@@ -34,6 +36,11 @@ export class Stage {
         this.isBossBattle = !!this.boss;
         this.doorUnlocked = levelData.doorUnlocked ?? false;
         this.levelComplete = false;
+
+        const levelNum = levelIndex + 1;
+        if (levelNum % 3 === 1 && !this.boss) {
+            this.spawnChest();
+        }
 
         this.renderGrid();
         this.updateActorPosition();
@@ -100,6 +107,14 @@ export class Stage {
                         enemyIcon.textContent = 'skull';
                         cell.appendChild(enemyIcon);
                         break;
+                    case 'chest':
+                        cell.classList.add('path', 'chest');
+                        const chestIcon = document.createElement('span');
+                        chestIcon.className = 'material-symbols-outlined';
+                        chestIcon.style.fontVariationSettings = "'FILL' 1";
+                        chestIcon.textContent = 'inventory_2';
+                        cell.appendChild(chestIcon);
+                        break;
                     case 'boss':
                         cell.classList.add('boss');
                         const bossIcon = document.createElement('span');
@@ -141,6 +156,11 @@ export class Stage {
         this.actorElement.style.animation = '';
         this.actorElement.classList.remove('frozen');
         this.actorElement.style.pointerEvents = '';
+    }
+
+    healGlow() {
+        this.actorElement.classList.add('heal-glow');
+        setTimeout(() => this.actorElement.classList.remove('heal-glow'), 600);
     }
 
     async movePlayer(direction) {
@@ -200,6 +220,13 @@ export class Stage {
             this.unlockDoor();
         }
 
+        if (targetCell === 'chest') {
+            this.map[newY][newX] = 'path';
+            this.animateCellCollect(newX, newY);
+            const item = this.openChest();
+            if (this.onChestCollect) await this.onChestCollect(item);
+        }
+
         if (targetCell === 'door' && this.doorUnlocked) {
             this.player.x = newX;
             this.player.y = newY;
@@ -214,8 +241,13 @@ export class Stage {
         this.updateActorPosition();
         setTimeout(() => this.actorElement.classList.remove('moving'), 300);
 
+        if (targetCell === 'boss') {
+            if (this.onBossCollision) await this.onBossCollision();
+            return true;
+        }
+
         if (this.isEnemyAt(newX, newY)) {
-            if (this.onEnemyCollision) this.onEnemyCollision();
+            if (this.onEnemyCollision) await this.onEnemyCollision();
             return false;
         }
 
@@ -308,6 +340,28 @@ export class Stage {
 
     isEnemyAt(x, y) {
         return this.enemies.some(e => e.x === x && e.y === y && !e.defeated);
+    }
+
+    spawnChest() {
+        const candidates = [];
+        for (let y = 1; y < this.gridSize - 1; y++) {
+            for (let x = 1; x < this.gridSize - 1; x++) {
+                if (this.map[y][x] === 'path' && !(x === this.player.x && y === this.player.y)) {
+                    candidates.push({ x, y });
+                }
+            }
+        }
+        if (candidates.length > 0) {
+            const pos = candidates[Math.floor(Math.random() * candidates.length)];
+            this.map[pos.y][pos.x] = 'chest';
+        }
+    }
+
+    openChest() {
+        const rand = Math.random();
+        if (rand < 0.33) return 'sword';
+        if (rand < 0.66) return 'armor';
+        return 'potion';
     }
 
     getPlayerPosition() {

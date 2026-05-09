@@ -43,6 +43,7 @@ export const Storage = {
             score: data.score ?? 0,
             movements: data.movements ?? 0,
             playerName: data.playerName ?? '',
+            playerStats: data.playerStats ?? { hp: 5, maxHp: 5, attack: 1, defense: 1, inventory: { potions: 0 } },
             lastSaved: Date.now()
         };
         localStorage.setItem(`${STORAGE_PREFIX}progress`, JSON.stringify(payload));

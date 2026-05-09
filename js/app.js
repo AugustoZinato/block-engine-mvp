@@ -6,6 +6,9 @@ import { WorkspaceManager } from './components/workspace.js';
 import { PaletteManager } from './components/palette.js';
 import { Stage } from './components/Stage.js';
 import { generateLevel } from './engine/levelGenerator.js';
+import { PlayerStats } from './actors/player.js';
+import { ModalManager } from './ui/modals.js';
+import { Dashboard } from './ui/dashboard.js';
 
 const MAX_LEVELS = 50;
 const BG_TRACKS = [
@@ -101,6 +104,9 @@ class App {
         this.bgMuted = false;
         this.rankMode = 'level';
         this.rankLevel = 1;
+        this.playerStats = new PlayerStats();
+        this.modalManager = new ModalManager(this);
+        this.dashboard = new Dashboard();
         this.init();
     }
 
@@ -137,6 +143,8 @@ class App {
         this.setupEventListeners();
         this.setupBgMusic();
         this.loadProgress();
+        this.dashboard.update(this.playerStats);
+        this.setupPotionHandler();
         this.setupMenuListeners();
         this.setupRankingsViewListeners();
         this.setupStarTooltip();
@@ -169,8 +177,49 @@ class App {
             onHoleFall: () => {
                 this.handleDefeat('Você caiu em um buraco!');
             },
-            onEnemyCollision: () => {
-                this.handleDefeat('Você foi pego por um inimigo!');
+            onEnemyCollision: async () => {
+                const hpBefore = this.playerStats.hp;
+                this.playerStats.takeDamage(1);
+                this.dashboard.update(this.playerStats);
+                this.dashboard.damageFlash();
+                this.saveProgress();
+                if (this.playerStats.hp <= 0) {
+                    this.handleDefeat('Você foi derrotado por um inimigo!');
+                } else {
+                    const hpLoss = hpBefore - this.playerStats.hp;
+                    await this.modalManager.show('💥 Inimigo!',
+                        hpLoss > 0
+                            ? `O inimigo causou ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`
+                            : `Sua armadura absorveu o ataque! Defesa: ${this.playerStats.defense}`);
+                }
+            },
+            onBossCollision: async () => {
+                const hpBefore = this.playerStats.hp;
+                this.playerStats.takeDamage(3);
+                this.dashboard.update(this.playerStats);
+                this.dashboard.damageFlash();
+                this.saveProgress();
+                if (this.playerStats.hp <= 0) {
+                    this.handleDefeat('Você foi derrotado pelo Boss!');
+                } else {
+                    const hpLoss = hpBefore - this.playerStats.hp;
+                    await this.modalManager.show('👹 Boss!',
+                        `O Boss causou ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`);
+                }
+            },
+            onChestCollect: async (item) => {
+                SoundManager.playCollect();
+                const msg = item === 'sword'
+                    ? ['⚔️ Espada encontrada!', 'Atributo ataque +1']
+                    : item === 'armor'
+                        ? ['🛡️ Armadura encontrada!', 'Atributo defesa +1']
+                        : ['🧪 Poção encontrada!', 'Adicionada ao inventário'];
+                if (item === 'sword') this.playerStats.attack++;
+                if (item === 'armor') this.playerStats.defense++;
+                if (item === 'potion') this.playerStats.inventory.potions++;
+                this.dashboard.update(this.playerStats);
+                this.saveProgress();
+                await this.modalManager.show(msg[0], msg[1]);
             },
             onAttack: () => {
                 SoundManager.playAttack();
@@ -219,11 +268,13 @@ class App {
         
         // Level navigation
         document.getElementById('btnPrevLevel').addEventListener('click', () => {
+            if (this.runner.isRunning) return;
             if (this.currentLevel > 0) {
                 this.loadLevel(this.currentLevel - 1);
             }
         });
         document.getElementById('btnNextLevel').addEventListener('click', () => {
+            if (this.runner.isRunning) return;
             if (this.currentLevel < MAX_LEVELS - 1) {
                 this.loadLevel(this.currentLevel + 1);
             }
@@ -239,7 +290,8 @@ class App {
             Storage.saveContinueState({
                 level: this.currentLevel,
                 stats: { ...this.stats },
-                stage: this.stage.getState()
+                stage: this.stage.getState(),
+                playerStats: this.playerStats.toJSON()
             });
             this.showView('menu');
         });
@@ -277,6 +329,8 @@ class App {
             this.playerName = name;
             document.getElementById('playerName').value = name;
             this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
+            this.playerStats.reset();
+            this.dashboard.update(this.playerStats);
             this.currentLevel = 0;
             Storage.clearContinueState();
             clearLevelCache();
@@ -374,6 +428,11 @@ class App {
         this.currentLevel = continueState.level;
         this.playerName = document.getElementById('playerName').value || this.playerName;
 
+        if (continueState.playerStats) {
+            this.playerStats = new PlayerStats(continueState.playerStats);
+        }
+        this.dashboard.update(this.playerStats);
+
         this.showView('game');
 
         if (continueState.stage) {
@@ -462,6 +521,7 @@ class App {
             this.stats.score = saved.score ?? 0;
             this.stats.movements = saved.movements ?? 0;
             this.playerName = saved.playerName ?? '';
+            this.playerStats = new PlayerStats(saved.playerStats);
             document.getElementById('playerName').value = this.playerName;
         }
     }
@@ -475,7 +535,8 @@ class App {
             deaths: this.stats.deaths,
             score: this.stats.score,
             movements: this.stats.movements,
-            playerName: this.playerName
+            playerName: this.playerName,
+            playerStats: this.playerStats.toJSON()
         });
     }
 
@@ -500,9 +561,11 @@ class App {
             levelCopy.boss = { ...levelData.boss };
         }
 
-        this.stage.loadLevel(levelCopy);
+        this.stage.loadLevel(levelCopy, this.currentLevel);
         this.updateUI();
         this.updateStarsUI();
+        this.dashboard.update(this.playerStats);
+        this.showChestTip();
         this.saveProgress();
     }
 
@@ -658,6 +721,8 @@ class App {
         SoundManager.playError();
         this.stats.deaths++;
         this.stats.score = Math.max(0, this.stats.score - 50);
+        this.playerStats.reset();
+        this.dashboard.update(this.playerStats);
         this.setButtonsEnabled(false);
 
         this.showMessage(
@@ -776,6 +841,39 @@ class App {
             }
         }
         tooltip.classList.add('show');
+    }
+
+    setupPotionHandler() {
+        this.dashboard.onUsePotion = () => {
+            if (this.runner.isRunning) return;
+            if (!this.playerStats.usePotion()) {
+                if (this.playerStats.hp >= this.playerStats.maxHp) {
+                    this.modalManager.show('💊', 'Sua vida já está cheia');
+                }
+                return;
+            }
+            this.stage.healGlow();
+            this.dashboard.update(this.playerStats);
+            this.saveProgress();
+        };
+    }
+
+    showChestTip() {
+        const key = 'agentica_chest_tip_shown';
+        if (localStorage.getItem(key)) return;
+        const levelNum = this.currentLevel + 1;
+        if (levelNum % 3 !== 1) return;
+        if (getLevel(this.currentLevel)?.boss) return;
+        localStorage.setItem(key, '1');
+        const toast = document.createElement('div');
+        toast.className = 'chest-tip';
+        toast.textContent = '🧰 Baú! Aproxime-se para abrir e ganhar itens!';
+        document.getElementById('gameWrapper').appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
     }
 
     displayRankings(mode, level) {
