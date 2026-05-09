@@ -93,6 +93,11 @@ const SoundManager = {
     playAttack() {
         this.playTone(150, 0.2, 'sawtooth', 0.1);
         setTimeout(() => this.playTone(100, 0.15, 'sawtooth', 0.08), 100);
+    },
+
+    playPunch() {
+        this.playTone(70, 0.2, 'sawtooth', 0.15);
+        setTimeout(() => this.playTone(50, 0.15, 'sawtooth', 0.12), 60);
     }
 };
 
@@ -180,34 +185,10 @@ class App {
                 this.handleDefeat('Você caiu em um buraco!');
             },
             onEnemyCollision: async () => {
-                const hpBefore = this.playerStats.hp;
-                this.playerStats.takeDamage(1);
-                this.dashboard.update(this.playerStats);
-                this.dashboard.damageFlash();
-                this.saveProgress();
-                if (this.playerStats.hp <= 0) {
-                    this.handleDefeat('Você foi derrotado por um inimigo!');
-                } else {
-                    const hpLoss = hpBefore - this.playerStats.hp;
-                    await this.modalManager.show('💥 Inimigo!',
-                        hpLoss > 0
-                            ? `O inimigo causou ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`
-                            : `Sua armadura absorveu o ataque! Defesa: ${this.playerStats.defense}`);
-                }
+                this.handleEnemyDamage(1, 'enemy');
             },
-            onBossCollision: async () => {
-                const hpBefore = this.playerStats.hp;
-                this.playerStats.takeDamage(3);
-                this.dashboard.update(this.playerStats);
-                this.dashboard.damageFlash();
-                this.saveProgress();
-                if (this.playerStats.hp <= 0) {
-                    this.handleDefeat('Você foi derrotado pelo Boss!');
-                } else {
-                    const hpLoss = hpBefore - this.playerStats.hp;
-                    await this.modalManager.show('👹 Boss!',
-                        `O Boss causou ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`);
-                }
+            onBossCollision: async (damage) => {
+                this.handleEnemyDamage(damage || 3, 'boss');
             },
             onChestCollect: async (item) => {
                 SoundManager.playCollect();
@@ -233,6 +214,23 @@ class App {
             },
             onLevelComplete: () => {
                 this.handleVictory();
+            },
+            onPlayerTakeDamage: (amount, source) => {
+                if (source === 'troll' || source === 'boss') {
+                    SoundManager.playPunch();
+                } else if (source === 'spike') {
+                    SoundManager.playError();
+                }
+                this.handleEnemyDamage(amount, source);
+            },
+            onEnemyDefeated: (type) => {
+                const names = { bat: 'Morcego', skeleton: 'Esqueleto', troll: 'Troll de Pedra' };
+                const points = { bat: 50, skeleton: 100, troll: 150 };
+                this.stats.score += points[type] || 50;
+                this.updateUI();
+            },
+            onGetPlayerAttack: () => {
+                return this.playerStats.attack || 1;
             }
         });
     }
@@ -440,6 +438,7 @@ class App {
         if (continueState.stage) {
             this.stats = { ...continueState.stats };
             this.stage.restoreState(continueState.stage);
+            this.stage.startAI();
             this.workspaceManager.restoreFromStorage();
         } else {
             this.loadLevel(this.currentLevel);
@@ -544,6 +543,8 @@ class App {
 
     loadLevel(index) {
         if (index < 0 || index >= MAX_LEVELS) return;
+        this.runner.stop();
+        this.stage.stopAI();
         this.currentLevel = index;
         this.stats.coins = 0;
         this.stats.keys = 0;
@@ -563,7 +564,12 @@ class App {
             levelCopy.boss = { ...levelData.boss };
         }
 
+        if (levelData.spikes) {
+            levelCopy.spikes = levelData.spikes.map(s => ({ ...s }));
+        }
+
         this.stage.loadLevel(levelCopy, this.currentLevel);
+        this.stage.startAI();
         this.updateUI();
         this.updateStarsUI();
         this.dashboard.update(this.playerStats);
@@ -586,9 +592,9 @@ class App {
     async runCode() {
         if (this.runner.isRunning) return;
 
-        // Reset runner state before new run
         this.runner.stop();
-        
+        this.stage.resumeAI();
+
         SoundManager.init();
 
         const commands = this.parser.parse(document.getElementById('workspace'));
@@ -612,9 +618,11 @@ class App {
 
         if (this.runner.isPaused) {
             this.runner.resume();
+            this.stage.resumeAI();
             document.getElementById('btnPause').textContent = '⏸ Pausar';
         } else {
             this.runner.pause();
+            this.stage.pauseAI();
             document.getElementById('btnPause').textContent = '▶ Retomar';
         }
     }
@@ -629,6 +637,7 @@ class App {
 
     handleVictory() {
         const blockCount = this.workspaceManager.getBlockCount();
+        this.stage.stopAI();
         this.runner.stop();
         this.workspaceManager.clear();
         SoundManager.playVictory();
@@ -717,8 +726,39 @@ class App {
         }
     }
 
+    async handleEnemyDamage(amount, source) {
+        const hpBefore = this.playerStats.hp;
+        this.playerStats.takeDamage(amount);
+        this.dashboard.update(this.playerStats);
+        this.dashboard.damageFlash();
+        this.saveProgress();
+        if (this.playerStats.hp <= 0) {
+            const msg = source === 'bat' ? 'Você foi derrotado por um Morcego!'
+                : source === 'skeleton' ? 'Você foi atingido por uma flecha!'
+                : source === 'troll' ? 'Você foi esmagado por uma pedra!'
+                : source === 'boss' ? 'Você foi derrotado pelo Boss!'
+                : source === 'spike' ? 'Você foi empalado por espinhos!'
+                : 'Você foi derrotado!';
+            this.handleDefeat(msg);
+        } else if (this.runner.isRunning) {
+            const hpLoss = hpBefore - this.playerStats.hp;
+            const sourceNames = {
+                bat: '🦇 Morcego!',
+                skeleton: '💀 Esqueleto!',
+                troll: '🗿 Troll de Pedra!',
+                boss: '👹 Boss!',
+                enemy: '👾 Inimigo!',
+                spike: '🔺 Espinhos!'
+            };
+            await this.modalManager.show(sourceNames[source] || '💥 Ataque!',
+                hpLoss > 0
+                    ? `Sofreu ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`
+                    : `Sua armadura absorveu o ataque! Defesa: ${this.playerStats.defense}`);
+        }
+    }
+
     handleDefeat(message) {
-        // Kill switch - stop all execution immediately
+        this.stage.stopAI();
         this.runner.kill();
         Storage.clearContinueState();
         

@@ -679,6 +679,16 @@ html.light .cell.boss {
     border-color: #cc6666;
 }
 
+html.light .cell.boss-octopus {
+    background: linear-gradient(135deg, #d0e0e8, #d0d8e8);
+    border-color: #6688cc;
+}
+
+html.light .cell.boss-devil {
+    background: linear-gradient(135deg, #e8d8d0, #e8d0d0);
+    border-color: #cc8866;
+}
+
 html.light .grid-pattern {
     background-image: radial-gradient(circle, var(--color-accent-purple) 1px, transparent 1px);
 }
