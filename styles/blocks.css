@@ -359,6 +359,43 @@
         padding: var(--spacing-sm);
         min-height: 36px;
     }
+
+    /* Workspace blocks on mobile: compact height, full width */
+    .workspace .block {
+        aspect-ratio: auto;
+        min-height: 36px;
+        padding: var(--spacing-xs) var(--spacing-sm);
+    }
+
+    .workspace .block .block-icon {
+        font-size: 1rem;
+    }
+
+    .workspace .block .block-label {
+        font-size: 0.7rem;
+    }
+
+    .workspace .block-repeat {
+        min-height: auto;
+    }
+
+    .workspace .repeat-head {
+        min-height: 32px;
+        padding: var(--spacing-xs) var(--spacing-sm);
+    }
+
+    .workspace .repeat-head .block-icon {
+        font-size: 1rem;
+    }
+
+    .workspace .repeat-head .block-input {
+        width: 32px;
+        font-size: 0.7rem;
+    }
+
+    .workspace .block-children {
+        padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) calc(var(--spacing-sm) + 2px);
+    }
 }
 
 /* Workspace */

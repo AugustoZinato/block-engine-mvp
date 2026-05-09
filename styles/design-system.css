@@ -302,6 +302,7 @@ body {
 
     .workspace-container {
         min-height: 400px;
+        max-height: 520px;
         flex-shrink: 0;
     }
 
@@ -314,6 +315,7 @@ body {
 @media (max-width: 768px) {
     .workspace-container {
         min-height: 380px;
+        max-height: 500px;
     }
 
     .stage-container {
@@ -351,6 +353,7 @@ body {
 
     .workspace-container {
         min-height: 360px;
+        max-height: 480px;
     }
 
     .stage-container {
@@ -375,7 +378,8 @@ body {
     }
 
     .workspace-container {
-        min-height: 320px;
+        min-height: 340px;
+        max-height: 440px;
         padding: var(--spacing-sm);
     }
 
