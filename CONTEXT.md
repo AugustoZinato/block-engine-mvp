@@ -1,7 +1,7 @@
 # Contexto do Projeto - Block Engine MVP
 
 ## Data da Sessão
-06/05/2026
+08/05/2026
 
 ## Visão Geral
 MVP de um ambiente de programação visual (estilo Blockly simplificado) com mecânicas de jogo e gamificação. O jogador programa ações usando blocos de comandos para guiar um personagem através de fases/labirintos.
@@ -13,16 +13,25 @@ MVP de um ambiente de programação visual (estilo Blockly simplificado) com mec
 - ✅ Interpretador (Parser) que converte blocos DOM em comandos lógicos
 - ✅ Executor assíncrono (Runner) com async/await e delays
 - ✅ Grid 10x10 com renderização de elementos (paredes, buracos, moedas, chaves, inimigos, boss)
-- ✅ Sistema de fases com progressão (5 fases: Floresta, Deserto, Masmorra, Tundra, Boss Battle)
+- ✅ Geração procedural de 50 fases com dificuldade progressiva (levelGenerator.js)
 - ✅ Coleta de itens (moedas e chaves)
 - ✅ Sistema de portas que requerem chaves para destrancar
 - ✅ Efeitos sonoros (Web Audio API)
-- ✅ Persistência no localStorage (progresso, workspace, ranking)
-- ✅ Rankings implementados (3 tipos: pontuação, mortes, movimentos)
-- ✅ Mock data para ranking (Kenji - perfeito, Mori)
+- ✅ Persistência no localStorage (progresso, workspace, ranking, estrelas)
+- ✅ Blocos aninhados (repeat com children, estilo Scratch)
+- ✅ Sistema de Kill Switch (emergency stop no Runner)
+- ✅ Menu principal com continuação de jogo
+- ✅ Sistema de 3 Estrelas por fase (completa, 0 mortes, ≤20 movimentos)
+- ✅ Tooltip de estrelas com feedback visual no header
+- ✅ Badge "Novo Recorde!" ao bater recorde pessoal
+- ✅ Rankings por fase (Score/Deaths/Movements) com seletor de nível
+- ✅ Ranking global agregado (soma de todos os níveis por jogador)
+- ✅ Mock data sempre visível (Kenji níveis 1-5, Mori níveis 1-3)
+- ✅ Comparação percentual com Kenji (benchmark BFS)
 - ✅ Campo para nome do jogador
-- ✅ Bug da porta corrigido (doorUnlocked agora é definido corretamente)
+- ✅ Bug da porta corrigido (doorUnlocked definido corretamente)
 - ✅ Ranking salvo automaticamente a cada fase completada
+- ✅ Contador de movimentos (apenas blocos de movimento, ignorando attack/repeat)
 
 ### Blocos Disponíveis
 | Tipo | Label | Ícone | Categoria |
@@ -43,18 +52,20 @@ block-engine-mvp/
 ├── CONTEXT.md              # Este arquivo
 ├── styles/
 │   ├── design-system.css   # Variáveis CSS (cores gamificadas, tipografia)
-│   ├── blocks.css          # Estilos de blocos, workspace, ranking
+│   ├── blocks.css          # Estilos de blocos, workspace, ranking, estrelas, tooltip
+│   ├── ui.css              # Menu, modal, botões
 │   ├── stage.css           # Grid de execução e ator
 │   └── animations.css      # Animações CSS
 └── js/
     ├── app.js              # Inicialização e orquestração dos módulos
     ├── engine/
-    │   ├── parser.js       # Converte DOM em array de comandos
-    │   ├── runner.js       # Executor assíncrono de comandos
-    │   └── storage.js      # localStorage (progresso, workspace, ranking)
+    │   ├── parser.js       # Converte DOM em array de comandos (recursivo)
+    │   ├── runner.js       # Executor assíncrono de comandos (async/await)
+    │   ├── storage.js      # localStorage (progresso, workspace, ranking, estrelas)
+    │   └── levelGenerator.js # Geração procedural de fases (50 níveis)
     └── components/
-        ├── dragDrop.js     # Lógica de Drag & Drop
-        ├── workspace.js    # Gerencia pilha de blocos
+        ├── dragDrop.js     # Lógica de Drag & Drop (paleta, workspace, repeat)
+        ├── workspace.js    # Gerencia pilha de blocos (com aninhamento)
         ├── Stage.js        # Grid, ator, colisões e mecânicas de jogo
         └── palette.js      # Paleta de blocos
 ```
@@ -67,81 +78,113 @@ block-engine-mvp/
 - **Event Delegation**: Usado para gerenciar múltiplos blocos
 
 ### Sistema de Fases
-- Array `levels` em `app.js` define mapas, posição inicial, inimigos e chefes
-- Cada fase tem: nome, mapa (10x10), posição do jogador, inimigos (opcional), boss (opcional)
-- Progresso salvo no localStorage (fase atual, stats, movimentos)
+- Geração procedural: 50 fases via `levelGenerator.js` com seed por sessão
+- Dificuldade: `Math.min((level - 1) / 30, 1.5)` escala continuamente
+- Boss a cada 5 fases (2×3 células, HP progressivo)
+- Conectividade garantida via BFS (player → key → door)
 
 ### Rankings
 - **3 tipos**: Pontuação (maior), Mortes (menor), Movimentos (menor)
-- **Mock Data**: Kenji (perfeito: 5 fases, 0 mortes, 20 movimentos, 10000 pts) e Mori
-- **Salvamento**: Automático ao completar qualquer fase (não apenas no final)
-- **Exibição**: Seção fixa na página com tabs para alternar rankings
+- **Dois modos**: Global (agregado por jogador) e Por Fase (seletor « ‹ N › »)
+- **Comparação %**: Benchmark calculado via BFS (caminho ótimo) para cada fase
+- **Mock Data**: Kenji (níveis 1-5, perfeito) e Mori (níveis 1-3) sempre visíveis
+- **Salvamento**: Automático ao completar qualquer fase
+- **Exibição**: Tela dedicada acessada pelo botão "RANKINGS" no menu principal
 
-## Problemas Resolvidos Nesta Sessão
+### Sistema de Estrelas
+- 3 estrelas por fase: completar (+1), 0 mortes (+1), ≤20 movimentos (+1)
+- Exibidas no header da view do jogo
+- Tooltip com condições ao passar o mouse
+- Badge "Novo Recorde!" quando supera melhor resultado anterior
 
-### 1. Texto "Mover Frente" → "Mover Para Cima"
-- **Arquivo**: `index.html` e `js/components/workspace.js`
-- **Alteração**: Atualizado label e data-label para "Mover Para Cima"
+## Problemas Resolvidos Nesta Sessão (08/05/2026)
 
-### 2. Bug da Porta (Não passável após pegar chave)
-- **Arquivo**: `js/components/Stage.js` (função `unlockDoor()`)
-- **Causa**: `this.doorUnlocked = true` não estava sendo definido
-- **Solução**: Adicionado `this.doorUnlocked = true;` no início da função
+### 1. Ranking refatorado para tela dedicada
+- **Arquivos**: `index.html`, `js/app.js`, `js/engine/storage.js`
+- **Alteração**: Ranking removido da view do jogo; movido para tela dedicada com seletor de nível e modo Global
 
-### 3. Ranking não salvo automaticamente
-- **Arquivo**: `js/app.js` (função `handleVictory()`)
-- **Causa**: `Storage.addRankingEntry()` só era chamado no final (todas as fases)
-- **Solução**: Movido para executar em todas as conclusões de fase
+### 2. Mock data sempre visível
+- **Arquivo**: `js/engine/storage.js`
+- **Causa**: Mock só aparecia se ranking estivesse vazio, e entradas filtradas por nível escondiam Kenji/Mori
+- **Solução**: `loadRanking()` sempre mescla `[...MOCK_RANKINGS, ...userEntries]`; `saveRanking()` filtra mock antes de persistir
 
-### 4. Campo para Nome do Jogador
-- **Arquivo**: `index.html` (header), `js/app.js`, `js/engine/storage.js`
-- **Implementação**: Input de texto salvo no localStorage e usado no ranking
+### 3. Sistema de 3 Estrelas implementado
+- **Arquivos**: `js/app.js` (handleVictory), `js/engine/storage.js` (saveStars/loadStars)
+- **Implementação**: Estrelas calculadas na vitória, salvas no localStorage, exibidas no header com tooltip
 
-### 5. Contador de Movimentos (Apenas Blocos de Movimento)
-- **Arquivo**: `js/app.js` (função `countMovements()`)
-- **Lógica**: Conta apenas `moveUp/Down/Left/Right`, recursivo em blocos `repeat`
+### 4. Bug "userEntries is not iterable"
+- **Arquivo**: `js/engine/storage.js`
+- **Causa**: `JSON.parse()` retornava objeto não-array se localStorage tivesse dado corrompido
+- **Solução**: Adicionado `Array.isArray(parsed)` check em `loadRanking()` e `addRankingEntry()`
+
+### 5. Ranking global agregado
+- **Arquivo**: `js/engine/storage.js`
+- **Implementação**: `getAggregatedRankingsByScore/Deaths/Movements()` agrupam por nome, somam métricas
+
+### 6. Comparação percentual com recorde
+- **Arquivo**: `js/engine/storage.js` (calculateLevelBenchmark), `js/app.js` (renderRankingList)
+- **Implementação**: BFS calcula caminho ótimo e score máximo teórico por fase
+
+### 7. Estrelas com tooltip explicativo
+- **Arquivo**: `index.html`, `js/app.js`, `styles/blocks.css`
+- **Implementação**: Tooltip aparece no hover com condições de cada estrela e status (★ conquistado / ☆ pendente)
+
+## Sessões Anteriores
+
+### Sessão 07/05/2026
+- Blocos aninhados (repeat com children)
+- Drag & Drop para dentro de repeat
+- Parser recursivo para comandos aninhados
+- Kill Switch (emergency stop)
+- Paleta simplificada (repeat em linha única)
+- CSS refinado (estrutura C-bracket)
+
+### Sessão 06/05/2026
+- Labels traduzidos ("Mover Frente" → "Mover Para Cima")
+- Bug da porta corrigido
+- Ranking salvo automaticamente
+- Campo de nome do jogador
+- Contador de movimentos
 
 ## Próximos Passos Sugeridos
 
 ### Melhorias no Jogo
-- [ ] Adicionar mais fases (biomas: floresta, deserto, vulcão, tundra, masmorra, futurista)
-- [ ] Implementar Boss Battles completas (Storm Wyrm, Molten Colossus, etc.)
-- [ ] Melhorar IA dos inimigos
-- [ ] Adicionar mais tipos de blocos (condicionais, eventos)
+- [ ] Adicionar blocos condicionais (Se/Se não)
+- [ ] Bloco "Virar Esquerda/Direita" (mudar orientação)
+- [ ] Bloco "Esperar" (wait por N ms)
+- [ ] Inimigos que andam (patrulha 1 célula por turno)
+- [ ] Power-ups (ímã, vida extra, velocidade)
+- [ ] Speed slider funcional (já existe no HTML)
 
 ### Melhorias Técnicas
 - [ ] Deploy (Vercel/Netlify/GitHub Pages)
 - [ ] Implementar backend real para ranking global (Firebase/JSONBin.io)
 - [ ] Adicionar testes automatizados
-- [ ] Melhorar responsividade para mobile
+- [ ] Undo/Redo (Ctrl+Z) no workspace
 
 ### Melhorias de UX
-- [ ] Tutorial para primeiro uso
-- [ ] Animações mais elaboradas para o ator
-- [ ] Pixel art para personagens e cenários
-- [ ] Mais efeitos sonoros e música de fundo
+- [ ] Tutorial interativo para primeiro uso
+- [ ] Atalhos de teclado (Enter = Executar, Del = Remover)
+- [ ] Editor de fases customizadas
+- [ ] Conquistas/achievements
 
 ## Como Retomar Esta Sessão
-
-### Links Salvos
-- OpenCode Share: _[Execute `/share` na próxima sessão para gerar novo link]_
 
 ### Comandos para Nova Sessão
 ```bash
 # Navegar para o projeto
-cd C:\block-engine-mvp
+cd C:\Users\quint\Desktop\V3\block-engine-mvp
 
 # Iniciar servidor de teste
 node server.js
 
-# Ou usar Python (se disponível)
-# python -m http.server 8080
+# Abrir http://localhost:8080
 ```
 
 ### No OpenCode
 1. Digite `@CONTEXT.md` para carregar este contexto
-2. Digite `@js/app.js` para ver o arquivo principal
-3. Digite `/init` se necessário para recriar o AGENTS.md
+2. Digite `@AGENTS.md` para ver diretrizes do projeto
+3. Digite `@js/app.js` para ver o arquivo principal
 
 ## Equipe
 - Augusto Wiliton Toso Zinato
@@ -153,4 +196,5 @@ node server.js
 - **Servidor**: Use `node server.js` para testar (porta 8080)
 - **CORS**: Arquivos devem ser servidos via HTTP, não abrir direto no browser
 - **localStorage**: Dados persistem no navegador, limpar cache apaga progresso
-- **Mock Rankings**: Kenji e Mori são inseridos automaticamente se não houver dados
+- **Mock Rankings**: Kenji e Mori sempre aparecem, independente de dados do usuário
+- **Benchmark**: Cálculo BFS do caminho ótimo start → key → door para métrica de movimentos

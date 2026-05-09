@@ -17,15 +17,17 @@ block-engine-mvp/
 ├── AGENTS.md               # This file
 ├── styles/
 │   ├── design-system.css   # CSS variables (colors, typography, spacing)
-│   ├── blocks.css          # Block styles, workspace, ranking styles
+│   ├── blocks.css          # Block styles, workspace, ranking styles, stars, tooltips
 │   ├── stage.css           # Grid and actor styles
+│   ├── ui.css              # Menu, modal, button styles
 │   └── animations.css      # CSS animations
 └── js/
     ├── app.js              # Main orchestrator, initializes all modules
     ├── engine/
     │   ├── parser.js       # Converts DOM tree → command array
     │   ├── runner.js       # Async command executor (async/await)
-    │   └── storage.js      # localStorage wrapper (progress, workspace, rankings)
+    │   ├── storage.js      # localStorage wrapper (progress, workspace, rankings, stars)
+    │   └── levelGenerator.js # Procedural level generation (50 levels)
     └── components/
         ├── dragDrop.js     # HTML5 Drag & Drop manager
         ├── workspace.js    # Workspace block stack manager
@@ -64,7 +66,11 @@ async executeCommand(command) {
 All persistence goes through `Storage` module in `js/engine/storage.js`:
 - `saveProgress()` / `loadProgress()` - level, stats, player name
 - `saveWorkspace()` / `loadWorkspace()` - block stack
-- `addRankingEntry()` / `getRankingsByScore()` - rankings
+- `addRankingEntry()` / `getRankingsByScore/Deaths/Movements()` - rankings
+- `getRankingsByScoreForLevel(level)` - per-level ranking filtering
+- `getAggregatedRankingsByScore/Deaths/Movements()` - global aggregated rankings (summed per player)
+- `saveStars(level, data)` / `loadStars()` / `getLevelStars(level)` - star progression
+- `calculateLevelBenchmark(levelData)` - BFS-based optimal moves and max score for comparison
 
 ## Coding Standards
 
@@ -137,9 +143,27 @@ Levels defined in `app.js` as array of objects:
 
 ### Modifying Rankings
 - Rankings stored in localStorage under `agentica_ranking`
-- Mock data (Kenji, Mori) inserted if empty
+- **Mock data always visible**: `loadRanking()` returns `[...MOCK_RANKINGS, ...userEntries]`
+  - Kenji: levels 1-5, perfect runs (0 deaths, 8-18 movements)
+  - Mori: levels 1-3, struggling (2-5 deaths, 15-30 movements)
 - Three ranking types: by score (desc), deaths (asc), movements (asc)
-- Player name from header input, saved in progress
+- **Two ranking modes** in the rankings view:
+  - **Global**: aggregated by player name, sums all levels (`getAggregatedRankingsByScore/Deaths/Movements()`)
+  - **Per-level**: filters entries by specific level (`getRankingsByScoreForLevel(level)`)
+- **% comparison**: for per-level mode, compares player's score/movements against benchmark (BFS optimal)
+- Player name from menu input, saved in progress
+
+### Stars System
+- Each level has 3 stars to earn:
+  | Condition | Stars |
+  |-----------|-------|
+  | Complete the level | ⭐ +1 (always) |
+  | Complete with 0 deaths | ⭐ +1 |
+  | Complete with ≤ 20 movements | ⭐ +1 |
+- Stars displayed in header, updated on level load and victory
+- Tooltip on hover shows conditions and current status (★ earned, ☆ pending)
+- **Record badge** ("🏆 Novo Recorde!") shown in modal when beating personal best in a level
+- Stars persisted in localStorage under `agentica_stars`
 
 ## Important Notes
 
@@ -225,6 +249,31 @@ Levels are procedurally generated with **per-session seeded RNG** (seed = levelN
 - **Boss** (every 5th level): 2×3 multi-cell, HP = `2 + floor((levelNumber-1)/5)`, no regular enemies
 - **Connectivity**: BFS verifies player→key→door always reachable (holes excluded)
 - **Fallback**: Simple corridor-level if 100 generation attempts fail
+
+### Features Implemented (Session 08/05/2026)
+
+#### 1. Ranking System Overhaul
+- **Ranking removed from game view**: Dedicated ranking page accessible via "RANKINGS" button in main menu
+- **Per-level ranking**: Level selector (`« ‹ Fase N › »`) filters rankings by specific level
+- **Global aggregated ranking**: Toggle button `[🌍 Global]` shows summed scores/deaths/movements per player across all levels
+- **Mock data expanded**: Kenji now has entries for levels 1-5, Mori for levels 1-3
+- **Always visible mock**: `loadRanking()` always merges `[...MOCK_RANKINGS, ...userEntries]`; save filters out mock entries
+- **% comparison**: Per-level ranking shows player's percentage against Kenji benchmark (score: "85% do recorde", movements: "92% de eficiência")
+- **Bug fix**: Added `Array.isArray()` validation in `loadRanking()` and `addRankingEntry()` to prevent "userEntries is not iterable" error when localStorage has corrupt/invalid data
+
+#### 2. 3-Star System
+- **Stars per level**: 1 for completion, 1 for 0 deaths, 1 for ≤20 movements
+- **Header display**: Stars shown as ★ (earned, golden glow) / ☆ (pending) next to level badge
+- **Hover tooltip**: Shows each star condition with visual feedback of earned status
+- **Victory animation**: Stars animate sequentially in modal with sound effects
+- **Record badge**: "🏆 Novo Recorde!" appears when beating personal best star score
+
+#### 3. UI Refinements
+- Removed duplicate star icon from header stats (redundant with new star display)
+- Star tooltip with fadeIn animation, arrow indicator, and conditional styling
+- `.ranking-mode-selector`, `.rank-mode-btn` with `.active` state for Global toggle
+- `.level-selector.disabled` state when Global mode is active
+- `.ranking-comparison` text for per-level benchmark display
 
 ## Known Limitations
 
