@@ -140,6 +140,8 @@ class App {
         this.setupMenuListeners();
         this.setupRankingsViewListeners();
         this.setupStarTooltip();
+        this.setupThemeToggle();
+        this.setupHelpAccordion();
 
         // Pre-fill menu name if saved
         if (this.playerName) {
@@ -776,6 +778,84 @@ class App {
             }
         }
         tooltip.classList.add('show');
+    }
+
+    setupThemeToggle() {
+        const html = document.documentElement;
+        const homeBtn = document.getElementById('themeToggleHome');
+        const gameBtn = document.getElementById('themeToggleGame');
+
+        const saved = localStorage.getItem('agentica_theme');
+        if (saved === 'light') {
+            html.classList.add('light');
+            this.updateThemeIcons(true);
+        }
+
+        const toggle = (isLight) => {
+            html.classList.toggle('light', isLight);
+            localStorage.setItem('agentica_theme', isLight ? 'light' : 'dark');
+            this.updateThemeIcons(isLight);
+        };
+
+        homeBtn?.addEventListener('click', () => toggle(!html.classList.contains('light')));
+        gameBtn?.addEventListener('click', () => toggle(!html.classList.contains('light')));
+    }
+
+    updateThemeIcons(isLight) {
+        const icon = isLight ? 'dark_mode' : 'light_mode';
+        document.querySelectorAll('.btn-theme .material-symbols-outlined').forEach(el => {
+            el.textContent = icon;
+        });
+    }
+
+    setupHelpAccordion() {
+        const overlay = document.getElementById('helpOverlay');
+        const modal = document.getElementById('helpModal');
+        const closeBtn = document.getElementById('helpCloseBtn');
+        const gotItBtn = document.getElementById('helpGotItBtn');
+
+        // Accordion toggle
+        document.querySelectorAll('.accordion-header').forEach(header => {
+            header.addEventListener('click', () => {
+                const targetId = header.dataset.target;
+                const body = document.getElementById(targetId);
+                if (!body) return;
+
+                const isOpen = body.classList.contains('open');
+                body.classList.toggle('open');
+                header.classList.toggle('open');
+
+                // Close others
+                document.querySelectorAll('.accordion-body.open').forEach(other => {
+                    if (other.id !== targetId) {
+                        other.classList.remove('open');
+                        other.previousElementSibling?.classList.remove('open');
+                    }
+                });
+            });
+        });
+
+        // Open help from menu
+        document.querySelectorAll('#menuHelpBtn, #btnHelp').forEach(btn => {
+            btn?.addEventListener('click', () => {
+                overlay.hidden = false;
+            });
+        });
+
+        // Close handlers
+        const close = () => {
+            overlay.hidden = true;
+            document.querySelectorAll('.accordion-body.open, .accordion-header.open').forEach(el => {
+                el.classList.remove('open');
+            });
+        };
+
+        closeBtn?.addEventListener('click', close);
+        gotItBtn?.addEventListener('click', close);
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) close();
+        });
     }
 
     displayRankings(mode, level) {

@@ -27,6 +27,9 @@
                 </div>
                 <h1>Dungeon Coder</h1>
             </div>
+            <button class="btn-theme" id="themeToggleHome" title="Alternar tema claro/escuro">
+                <span class="material-symbols-outlined">light_mode</span>
+            </button>
         </header>
         <main class="grid-pattern" style="background-color:#1e0f24;display:flex;flex:1;align-items:center;justify-content:center;">
             <div class="menu-card">
@@ -55,6 +58,10 @@
                 <button id="menuRankingsBtn" class="menu-btn menu-btn-rankings">
                     <span class="material-symbols-outlined">leaderboard</span>
                     RANKINGS
+                </button>
+                <button id="menuHelpBtn" class="menu-btn menu-btn-help">
+                    <span class="material-symbols-outlined">help</span>
+                    AJUDA
                 </button>
             </div>
         </main>
@@ -103,6 +110,12 @@
                 <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
                 <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
                 <button id="btnClear" class="btn btn-clear" title="Limpar Workspace">🗑 Limpar</button>
+                <button id="btnHelp" class="btn btn-help" title="Ajuda">
+                    <span class="material-symbols-outlined">help</span>
+                </button>
+                <button class="btn-theme" id="themeToggleGame" title="Alternar tema claro/escuro">
+                    <span class="material-symbols-outlined">light_mode</span>
+                </button>
                 <button id="btnBackToMenu" class="btn-back" title="Voltar ao Menu">
                     <span class="material-symbols-outlined">arrow_back</span>
                     <span>Menu</span>
@@ -342,6 +355,135 @@
                 </div>
             </div>
         </main>
+    </div>
+
+    <!-- Help Accordion Overlay -->
+    <div class="help-overlay" id="helpOverlay" hidden>
+        <div class="help-modal" id="helpModal">
+            <div class="help-header">
+                <h2 class="help-title">
+                    <span class="material-symbols-outlined">help</span>
+                    Como Jogar Dungeon Coder
+                </h2>
+                <button class="btn-back" id="helpCloseBtn">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="help-content custom-scrollbar">
+                <!-- Accordion: Blocks -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpBlocks">
+                        <span class="accordion-icon material-symbols-outlined">widgets</span>
+                        <span>Blocos de Ação</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpBlocks">
+                        <p>Os <strong>Blocos de Ação</strong> controlam os movimentos e ataques do seu robô no tabuleiro:</p>
+                        <ul>
+                            <li><strong>⬆️ Mover Para Cima</strong> — Move o robô uma célula para cima.</li>
+                            <li><strong>⬇️ Mover Para Baixo</strong> — Move o robô uma célula para baixo.</li>
+                            <li><strong>⬅️ Mover Para Esquerda</strong> — Move o robô uma célula para a esquerda.</li>
+                            <li><strong>➡️ Mover Para Direita</strong> — Move o robô uma célula para a direita.</li>
+                            <li><strong>⚔️ Atacar</strong> — Ataca um inimigo ou chefe adjacente ao robô.</li>
+                        </ul>
+                        <p>Arraste os blocos da Paleta para o Workspace (área de trabalho) na ordem desejada e clique em <strong>Executar</strong>.</p>
+                    </div>
+                </div>
+
+                <!-- Accordion: Repeat -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpRepeat">
+                        <span class="accordion-icon material-symbols-outlined">loop</span>
+                        <span>Blocos de Repetição (Loop)</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpRepeat">
+                        <p>O <strong>Bloco Repetir</strong> permite executar um conjunto de blocos várias vezes sem precisar arrastá-los repetidamente.</p>
+                        <ul>
+                            <li>Arraste o bloco <strong>Repetir</strong> para o Workspace.</li>
+                            <li>Defina o <strong>número de repetições</strong> no campo de entrada (padrão: 2).</li>
+                            <li>Arraste outros blocos (Ação) para <strong>dentro</strong> do bloco Repetir.</li>
+                            <li>Os blocos dentro serão executados em sequência, repetindo o número de vezes definido.</li>
+                        </ul>
+                        <p><em>Exemplo: Repetir 3 × [Mover Direita] = o robô andará 3 células para a direita.</em></p>
+                    </div>
+                </div>
+
+                <!-- Accordion: Movement -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpMovement">
+                        <span class="accordion-icon material-symbols-outlined">directions_walk</span>
+                        <span>Movimentação</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpMovement">
+                        <p>O robô se move pelo grid (tabuleiro) célula por célula. Cada bloco de movimento desloca o robô em uma direção.</p>
+                        <ul>
+                            <li>O robô <strong>não pode atravessar paredes</strong> — ele será bloqueado.</li>
+                            <li>Ao cair em um <strong>buraco</strong>, o robô morre e a fase é reiniciada.</li>
+                            <li>Para vencer, colete a <strong>chave</strong> e chegue até a <strong>porta</strong> de saída.</li>
+                            <li>O objetivo é completar a fase com o <strong>máximo de pontos</strong> e o <strong>menor número de movimentos</strong>.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Accordion: Items -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpItems">
+                        <span class="accordion-icon material-symbols-outlined">inventory_2</span>
+                        <span>Itens</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpItems">
+                        <p>Durante a fase, você encontrará itens coletáveis pelo caminho:</p>
+                        <ul>
+                            <li><strong>🪙 Moedas</strong> — Valem <strong>+100 pontos</strong> cada. Colete todas para maximizar sua pontuação.</li>
+                            <li><strong>🔑 Chave</strong> — Vale <strong>+200 pontos</strong>. É necessária para destrancar a porta de saída. Colete automaticamente ao passar sobre ela.</li>
+                            <li>A porta de saída <strong>só abre</strong> depois de coletar a chave.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Accordion: Enemies -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpEnemies">
+                        <span class="accordion-icon material-symbols-outlined">dangerous</span>
+                        <span>Inimigos</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpEnemies">
+                        <p>Cuidado com os inimigos espalhados pelo tabuleiro!</p>
+                        <ul>
+                            <li><strong>👾 Inimigos comuns</strong> — Se o robô encostar em um inimigo, ele <strong>morre</strong> e a fase reinicia. Derrote-os usando o bloco <strong>⚔️ Atacar</strong> quando estiver adjacente.</li>
+                            <li><strong>👹 Chefão (Boss)</strong> — Um inimigo gigante que ocupa <strong>2×3 células</strong>. Possui múltiplos pontos de vida (HP). É necessário atacá-lo várias vezes para derrotá-lo. Derrotar o chefão vale <strong>+1000 pontos</strong>!</li>
+                            <li>Chefões aparecem a cada <strong>5 fases</strong>.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Accordion: Grid Elements -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpGrid">
+                        <span class="accordion-icon material-symbols-outlined">grid_on</span>
+                        <span>Elementos do Grid</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpGrid">
+                        <p>O grid é composto por diferentes tipos de células:</p>
+                        <ul>
+                            <li><strong>🧱 Paredes</strong> — Bloqueiam a passagem. O robô não pode atravessar. Use os caminhos disponíveis para contorná-las.</li>
+                            <li><strong>🕳️ Buracos</strong> — Células perigosas! Se o robô pisar em um buraco, ele morre e a fase é reiniciada. Planeje sua rota para evitá-los.</li>
+                            <li><strong>🚪 Porta</strong> — É a saída da fase. Só abre depois de coletar a chave (🔑). O robô deve passar pela porta para vencer.</li>
+                            <li><strong>🟩 Caminho</strong> — Células seguras por onde o robô pode andar livremente.</li>
+                            <li><strong>🏁 Início</strong> — Onde o robô aparece no começo da fase (marcado com um contorno laranja).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="help-footer">
+                <button class="btn btn-play" id="helpGotItBtn">Entendi!</button>
+            </div>
+        </div>
     </div>
 
     <script src="js/app.js" type="module"></script>

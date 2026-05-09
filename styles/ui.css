@@ -196,3 +196,284 @@ body {
 }
 
 .hidden { display: none !important; }
+
+/* ── Theme Toggle Button ── */
+.btn-theme {
+    background: transparent;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border-purple);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.btn-theme:hover {
+    background: var(--color-accent-purple);
+    color: var(--color-text);
+    border-color: var(--color-primary);
+}
+
+.btn-theme:active {
+    transform: scale(0.92);
+}
+
+.btn-theme .material-symbols-outlined {
+    font-size: 1.25rem;
+    font-variation-settings: 'FILL' 1;
+}
+
+html.light .btn-theme {
+    color: var(--color-text-muted);
+    border-color: var(--color-border-purple);
+}
+
+html.light .btn-theme:hover {
+    background: var(--color-accent-purple);
+    color: var(--color-text);
+}
+
+/* ── Help Button ── */
+.menu-btn-help {
+    background: transparent;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border-purple);
+    margin-top: var(--spacing-sm);
+}
+
+.menu-btn-help:hover {
+    background: var(--color-accent-purple);
+    color: white;
+}
+
+.btn-help {
+    background: transparent;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-border-purple);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-sm);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.btn-help:hover {
+    background: var(--color-accent-purple);
+    color: white;
+    border-color: var(--color-primary);
+}
+
+.btn-help:active {
+    transform: scale(0.92);
+}
+
+.btn-help .material-symbols-outlined {
+    font-size: 1.25rem;
+    font-variation-settings: 'FILL' 0;
+}
+
+/* ── Help Accordion Overlay ── */
+.help-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(4px);
+}
+
+.help-overlay[hidden] {
+    display: none;
+}
+
+.help-modal {
+    background: var(--color-bg-light);
+    border: 1px solid var(--color-border-purple);
+    border-radius: var(--radius-lg);
+    max-width: 560px;
+    width: 90%;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-lg);
+    animation: fadeIn 0.3s ease-out;
+}
+
+.help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--spacing-lg);
+    border-bottom: 1px solid var(--color-border-purple);
+    flex-shrink: 0;
+}
+
+.help-title {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.help-title .material-symbols-outlined {
+    color: var(--color-primary);
+    font-size: 1.5rem;
+}
+
+.help-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--spacing-md) var(--spacing-lg);
+}
+
+.help-footer {
+    display: flex;
+    justify-content: center;
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-top: 1px solid var(--color-border-purple);
+    flex-shrink: 0;
+}
+
+/* ── Accordion ── */
+.accordion-item {
+    border: 1px solid var(--color-border-purple);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--spacing-sm);
+    overflow: hidden;
+    background: var(--color-bg-dark);
+    transition: border-color var(--transition-fast);
+}
+
+.accordion-item:hover {
+    border-color: var(--color-primary);
+}
+
+.accordion-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
+    background: var(--color-bg-elevated);
+    border: none;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition-fast);
+    text-align: left;
+    font-family: var(--font-primary);
+}
+
+.accordion-header:hover {
+    background: var(--color-accent-purple);
+}
+
+.accordion-header .accordion-icon {
+    color: var(--color-primary);
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+.accordion-header .accordion-arrow {
+    margin-left: auto;
+    font-size: 1.25rem;
+    transition: transform var(--transition-fast);
+    color: var(--color-text-muted);
+}
+
+.accordion-header.open .accordion-arrow {
+    transform: rotate(180deg);
+}
+
+.accordion-body {
+    display: none;
+    padding: var(--spacing-md);
+    border-top: 1px solid var(--color-border-purple);
+    background: var(--color-bg-dark);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--color-text);
+}
+
+.accordion-body.open {
+    display: block;
+}
+
+.accordion-body p {
+    margin-bottom: var(--spacing-sm);
+    color: var(--color-text);
+}
+
+.accordion-body ul {
+    padding-left: var(--spacing-lg);
+    margin-bottom: var(--spacing-sm);
+}
+
+.accordion-body li {
+    margin-bottom: var(--spacing-xs);
+    color: var(--color-text-dim);
+}
+
+.accordion-body li strong {
+    color: var(--color-text);
+}
+
+.accordion-body em {
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+html.light .help-modal {
+    background: var(--color-bg-light);
+    border-color: var(--color-border-purple);
+}
+
+html.light .accordion-item {
+    background: var(--color-bg);
+    border-color: var(--color-border-purple);
+}
+
+html.light .accordion-header {
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
+}
+
+html.light .accordion-header:hover {
+    background: var(--color-accent-purple);
+}
+
+html.light .accordion-body {
+    background: var(--color-bg);
+    border-top-color: var(--color-border-purple);
+    color: var(--color-text);
+}
+
+html.light .help-header {
+    border-bottom-color: var(--color-border-purple);
+}
+
+html.light .help-footer {
+    border-top-color: var(--color-border-purple);
+}
+
+html.light .menu-btn-help {
+    color: var(--color-text-muted);
+    border-color: var(--color-border-purple);
+}
+
+html.light .menu-btn-help:hover {
+    background: var(--color-accent-purple);
+    color: var(--color-text);
+}
