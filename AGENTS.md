@@ -94,6 +94,7 @@ All persistence goes through `Storage` module in `js/engine/storage.js`:
 | moveRight | Mover Para Direita | action | blue |
 | attack | Atacar | action | blue |
 | repeat | Repetir | control | orange |
+| wait | Esperar | control | orange |
 
 ## Game Mechanics
 

@@ -21,7 +21,8 @@ export class WorkspaceManager {
             moveLeft: 'Mover Para Esquerda',
             moveRight: 'Mover Para Direita',
             attack: 'Atacar',
-            repeat: 'Repetir'
+            repeat: 'Repetir',
+            wait: 'Esperar'
         };
         return labels[type] || type;
     }
@@ -60,15 +61,18 @@ export class WorkspaceManager {
             childrenContainer.className = 'block-children';
             body.appendChild(childrenContainer);
 
-            const foot = document.createElement('div');
-            foot.className = 'repeat-foot';
-
             block.appendChild(head);
             block.appendChild(body);
-            block.appendChild(foot);
             block.classList.add('block-repeat');
             block.draggable = false;
             block.removeAttribute('draggable');
+        } else if (data.type === 'wait') {
+            block.innerHTML = `
+                ${renderIcon(data.icon)}
+                <span class="block-label">Esperar</span>
+                <input type="number" class="block-input" min="1" max="10" step="1" value="${data.params?.duration ?? 1}" data-param="duration">
+                <span class="block-label">segundos</span>
+            `;
         } else {
             block.innerHTML = `
                 ${renderIcon(data.icon)}
@@ -87,7 +91,7 @@ export class WorkspaceManager {
             moveRight: 'action',
             attack: 'action',
             repeat: 'control',
-            wait: 'event'
+            wait: 'control'
         };
         return map[type] ?? 'action';
     }

@@ -98,8 +98,6 @@
     grid-template-rows: repeat(var(--grid-size), var(--cell-size));
     position: relative;
     z-index: 1;
-    max-width: 100%;
-    overflow: hidden;
 }
 
 .cell {

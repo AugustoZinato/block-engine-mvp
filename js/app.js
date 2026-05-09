@@ -104,6 +104,11 @@ class App {
         this.init();
     }
 
+    validateStat(value, min, max, def = 0) {
+        if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) return def;
+        return Math.max(min, Math.min(max, Math.floor(Math.abs(value))));
+    }
+
     init() {
         SoundManager.init();
 
@@ -151,14 +156,14 @@ class App {
     setupStageCallbacks() {
         this.stage.setCallbacks({
             onCoinCollect: (count) => {
-                this.stats.coins = count;
-                this.stats.score += 100;
+                this.stats.coins = this.validateStat(count, 0, 100);
+                this.stats.score = Math.min(999999, this.stats.score + 100);
                 SoundManager.playCollect();
                 this.updateUI();
             },
             onKeyCollect: () => {
-                this.stats.keys++;
-                this.stats.score += 200;
+                this.stats.keys = Math.min(10, this.stats.keys + 1);
+                this.stats.score = Math.min(999999, this.stats.score + 200);
                 SoundManager.playCollect();
                 this.updateUI();
             },
@@ -176,7 +181,7 @@ class App {
                 SoundManager.playAttack();
             },
             onBossDefeat: () => {
-                this.stats.score += 1000;
+                this.stats.score = Math.min(999999, this.stats.score + 1000);
                 SoundManager.playVictory();
                 this.updateUI();
             },
@@ -274,8 +279,8 @@ class App {
                 errorEl.classList.add('show');
                 return;
             }
-            this.playerName = name;
-            document.getElementById('playerName').value = name;
+            this.playerName = (typeof name === 'string') ? name.trim().slice(0, 20) : '';
+            document.getElementById('playerName').value = this.playerName;
             this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
             this.currentLevel = 0;
             Storage.clearContinueState();
@@ -371,13 +376,22 @@ class App {
         const continueState = Storage.loadContinueState();
         if (!continueState) return;
 
-        this.currentLevel = continueState.level;
-        this.playerName = document.getElementById('playerName').value || this.playerName;
+        this.currentLevel = this.validateStat(continueState.level, 0, 49);
+        this.playerName = (typeof document.getElementById('playerName').value === 'string')
+            ? document.getElementById('playerName').value.trim().slice(0, 20) || this.playerName
+            : this.playerName;
 
         this.showView('game');
 
         if (continueState.stage) {
-            this.stats = { ...continueState.stats };
+            const s = continueState.stats || {};
+            this.stats = {
+                coins: this.validateStat(s.coins, 0, 100),
+                keys: this.validateStat(s.keys, 0, 10),
+                deaths: this.validateStat(s.deaths, 0, 9999),
+                score: this.validateStat(s.score, 0, 999999),
+                movements: this.validateStat(s.movements, 0, 9999)
+            };
             this.stage.restoreState(continueState.stage);
             this.workspaceManager.restoreFromStorage();
         } else {
@@ -455,33 +469,32 @@ class App {
     loadProgress() {
         const saved = Storage.loadProgress();
         if (saved) {
-            this.currentLevel = saved.level ?? 0;
-            this.stats.coins = saved.coins ?? 0;
-            this.stats.keys = saved.keys ?? 0;
-            this.stats.deaths = saved.deaths ?? 0;
-            this.stats.score = saved.score ?? 0;
-            this.stats.movements = saved.movements ?? 0;
-            this.playerName = saved.playerName ?? '';
-            document.getElementById('playerName').value = this.playerName;
+            this.currentLevel = this.validateStat(saved.level, 0, 49);
+            this.stats.coins = this.validateStat(saved.coins, 0, 100);
+            this.stats.keys = this.validateStat(saved.keys, 0, 10);
+            this.stats.deaths = this.validateStat(saved.deaths, 0, 9999);
+            this.stats.score = this.validateStat(saved.score, 0, 999999);
+            this.stats.movements = this.validateStat(saved.movements, 0, 9999);
+            this.playerName = (typeof saved.playerName === 'string') ? saved.playerName.trim().slice(0, 20) : '';
         }
     }
 
     saveProgress() {
-        this.playerName = document.getElementById('playerName').value.trim();
+        this.playerName = (typeof this.playerName === 'string') ? this.playerName.trim().slice(0, 20) : '';
         Storage.saveProgress({
-            level: this.currentLevel,
-            coins: this.stats.coins,
-            keys: this.stats.keys,
-            deaths: this.stats.deaths,
-            score: this.stats.score,
-            movements: this.stats.movements,
+            level: this.validateStat(this.currentLevel, 0, 49),
+            coins: this.validateStat(this.stats.coins, 0, 100),
+            keys: this.validateStat(this.stats.keys, 0, 10),
+            deaths: this.validateStat(this.stats.deaths, 0, 9999),
+            score: this.validateStat(this.stats.score, 0, 999999),
+            movements: this.validateStat(this.stats.movements, 0, 9999),
             playerName: this.playerName
         });
     }
 
     loadLevel(index) {
         if (index < 0 || index >= MAX_LEVELS) return;
-        this.currentLevel = index;
+        this.currentLevel = this.validateStat(index, 0, 49);
         this.stats.coins = 0;
         this.stats.keys = 0;
 
@@ -566,21 +579,28 @@ class App {
         this.runner.stop();
         this.workspaceManager.clear();
         SoundManager.playVictory();
-        this.stats.score += 500;
-        this.stats.movements += this.currentRunMovements || 0;
+        this.stats.score = Math.min(999999, this.stats.score + 500);
+        this.stats.movements = Math.min(9999, this.stats.movements + (this.validateStat(this.currentRunMovements, 0, 9999) || 0));
         this.setButtonsEnabled(false);
         this.changeBgMusic();
         this.pickRandomBg();
 
-        const playerName = document.getElementById('playerName').value.trim() || 'Anônimo';
+        const playerName = (typeof document.getElementById('playerName').value === 'string')
+            ? document.getElementById('playerName').value.trim().slice(0, 20) || 'Anônimo'
+            : 'Anônimo';
 
-        Storage.addRankingEntry({
+        const entry = {
             name: playerName,
-            score: this.stats.score,
-            level: this.currentLevel + 1,
-            deaths: this.stats.deaths,
-            movements: this.stats.movements
-        });
+            score: this.validateStat(this.stats.score, 0, 999999),
+            level: this.validateStat(this.currentLevel + 1, 1, 50),
+            deaths: this.validateStat(this.stats.deaths, 0, 9999),
+            movements: this.validateStat(this.stats.movements, 0, 9999)
+        };
+
+        const levelData = getLevel(this.currentLevel);
+        if (Storage.validateRankingEntry(entry, levelData)) {
+            Storage.addRankingEntry(entry);
+        }
 
         // Calculate stars
         const earnedStars = 1 + (this.stats.deaths === 0 ? 1 : 0) + (this.currentRunMovements <= 20 ? 1 : 0);
@@ -656,8 +676,8 @@ class App {
         Storage.clearContinueState();
         
         SoundManager.playError();
-        this.stats.deaths++;
-        this.stats.score = Math.max(0, this.stats.score - 50);
+        this.stats.deaths = Math.min(9999, this.stats.deaths + 1);
+        this.stats.score = Math.max(0, Math.min(999999, this.stats.score - 50));
         this.setButtonsEnabled(false);
 
         this.showMessage(

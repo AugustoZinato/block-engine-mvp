@@ -163,10 +163,6 @@
     flex-direction: row;
     min-height: 36px;
     position: relative;
-    /* Remove margin-left to align bar with left edge of head */
-    margin-left: -2px;
-    padding-left: 2px;
-    padding-bottom: 12px;
 }
 
 /* Vertical bar on the left - continuous from head */
@@ -175,25 +171,10 @@
     position: absolute;
     left: 0;
     top: 0;
-    bottom: 8px;
-    width: 4px;
-    background: var(--color-control);
-    border: 2px solid var(--color-control-dark);
-    border-radius: 0 0 0 var(--radius-md);
-}
-
-/* Bottom bar on the left side */
-.repeat-body::after {
-    content: "";
-    position: absolute;
-    left: 0;
     bottom: 0;
     width: 4px;
-    height: 12px;
     background: var(--color-control);
     border: 2px solid var(--color-control-dark);
-    border-top: none;
-    border-radius: 0 0 0 var(--radius-md);
 }
 
 /* Nested block container inside repeat body */
@@ -233,6 +214,28 @@
     margin: var(--spacing-xs) 0;
     border: 1px solid var(--color-border-purple);
     background: var(--color-bg-light);
+}
+
+/* Compact wait block when nested inside repeat */
+.repeat-body .block-children > .block[data-type="wait"] {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    min-height: 32px;
+    gap: var(--spacing-xs);
+}
+
+.repeat-body .block-children > .block[data-type="wait"] .block-label {
+    font-size: 0.75rem;
+}
+
+.repeat-body .block-children > .block[data-type="wait"] .block-input {
+    width: 36px;
+    padding: 2px var(--spacing-xs);
+    font-size: 0.75rem;
+    min-height: 24px;
+}
+
+.repeat-body .block-children > .block[data-type="wait"] .block-icon {
+    font-size: 0.875rem;
 }
 
 /* Drag-over highlight on repeat slot */
@@ -501,6 +504,8 @@
     background: transparent;
     padding: 0;
     margin: var(--spacing-xs) 0;
+    width: auto;
+    align-self: flex-start;
 }
 
 /* Trash zone */

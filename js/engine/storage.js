@@ -1,4 +1,49 @@
 const STORAGE_PREFIX = 'agentica_';
+const STORAGE_SALT = 'DungeonCoder2026!@#Sec';
+const STORAGE_VERSION = 1;
+
+function computeSignature(str) {
+    let hash = 0;
+    const data = STORAGE_SALT + str;
+    for (let i = 0; i < data.length; i++) {
+        hash = ((hash << 5) - hash) + data.charCodeAt(i);
+        hash |= 0;
+    }
+    return Math.abs(hash).toString(36);
+}
+
+function secureSave(key, data) {
+    const payload = JSON.stringify({ v: STORAGE_VERSION, d: data });
+    const sig = computeSignature(payload);
+    const blob = btoa(JSON.stringify({ s: sig, p: payload }));
+    localStorage.setItem(key, blob);
+}
+
+function secureLoad(key) {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    try {
+        const decoded = JSON.parse(atob(raw));
+        if (!decoded || !decoded.s || !decoded.p) return null;
+        const expectedSig = computeSignature(decoded.p);
+        if (decoded.s !== expectedSig) return null;
+        const parsed = JSON.parse(decoded.p);
+        if (parsed.v !== STORAGE_VERSION) return null;
+        return parsed.d;
+    } catch {
+        return null;
+    }
+}
+
+function validateInt(value, min, max, def) {
+    if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) return def;
+    return Math.max(min, Math.min(max, Math.floor(Math.abs(value))));
+}
+
+function validateString(value, maxLen, def) {
+    if (typeof value !== 'string') return def;
+    return value.trim().slice(0, maxLen);
+}
 
 const MOCK_RANKINGS = [
     { name: 'Kenji', level: 1, deaths: 0, movements: 8,  score: 1200,  date: 'Mock', perfect: true },
@@ -36,77 +81,68 @@ function bfsOptimalMoves(map, startX, startY, targetX, targetY) {
 export const Storage = {
     saveProgress(data) {
         const payload = {
-            level: data.level ?? 1,
-            coins: data.coins ?? 0,
-            keys: data.keys ?? 0,
-            deaths: data.deaths ?? 0,
-            score: data.score ?? 0,
-            movements: data.movements ?? 0,
-            playerName: data.playerName ?? '',
+            level: validateInt(data.level, 0, 49, 0),
+            coins: validateInt(data.coins, 0, 100, 0),
+            keys: validateInt(data.keys, 0, 10, 0),
+            deaths: validateInt(data.deaths, 0, 9999, 0),
+            score: validateInt(data.score, 0, 999999, 0),
+            movements: validateInt(data.movements, 0, 9999, 0),
+            playerName: validateString(data.playerName, 20, ''),
             lastSaved: Date.now()
         };
-        localStorage.setItem(`${STORAGE_PREFIX}progress`, JSON.stringify(payload));
+        secureSave(`${STORAGE_PREFIX}progress`, payload);
     },
 
     loadProgress() {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}progress`);
-        if (!raw) return null;
-        try {
-            return JSON.parse(raw);
-        } catch {
-            return null;
-        }
+        const data = secureLoad(`${STORAGE_PREFIX}progress`);
+        if (!data) return null;
+        return {
+            level: validateInt(data.level, 0, 49, 0),
+            coins: validateInt(data.coins, 0, 100, 0),
+            keys: validateInt(data.keys, 0, 10, 0),
+            deaths: validateInt(data.deaths, 0, 9999, 0),
+            score: validateInt(data.score, 0, 999999, 0),
+            movements: validateInt(data.movements, 0, 9999, 0),
+            playerName: validateString(data.playerName, 20, '')
+        };
     },
 
     saveWorkspace(blocks) {
-        localStorage.setItem(`${STORAGE_PREFIX}workspace`, JSON.stringify(blocks));
+        if (!Array.isArray(blocks)) return;
+        secureSave(`${STORAGE_PREFIX}workspace`, blocks);
     },
 
     loadWorkspace() {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}workspace`);
-        if (!raw) return null;
-        try {
-            return JSON.parse(raw);
-        } catch {
-            return null;
-        }
+        const data = secureLoad(`${STORAGE_PREFIX}workspace`);
+        if (!Array.isArray(data)) return null;
+        return data;
     },
 
     saveRanking(ranking) {
+        if (!Array.isArray(ranking)) return;
         const userEntries = ranking.filter(e => e.date !== 'Mock');
-        localStorage.setItem(`${STORAGE_PREFIX}ranking`, JSON.stringify(userEntries));
+        secureSave(`${STORAGE_PREFIX}ranking`, userEntries);
     },
 
     loadRanking() {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}ranking`);
-        let userEntries = [];
-        if (raw) {
-            try {
-                const parsed = JSON.parse(raw);
-                userEntries = Array.isArray(parsed) ? parsed : [];
-            } catch {
-                userEntries = [];
-            }
-        }
+        const raw = secureLoad(`${STORAGE_PREFIX}ranking`);
+        let userEntries = Array.isArray(raw) ? raw : [];
         return [...MOCK_RANKINGS, ...userEntries];
     },
 
     addRankingEntry(entry) {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}ranking`);
-        let userEntries = [];
-        if (raw) {
-            try {
-                const parsed = JSON.parse(raw);
-                userEntries = Array.isArray(parsed) ? parsed : [];
-            } catch {
-                userEntries = [];
-            }
-        }
+        if (!entry || typeof entry !== 'object') return;
+        const raw = secureLoad(`${STORAGE_PREFIX}ranking`);
+        let userEntries = Array.isArray(raw) ? raw : [];
         userEntries.push({
-            ...entry,
+            name: validateString(entry.name, 20, 'Anônimo'),
+            level: validateInt(entry.level, 1, 50, 1),
+            deaths: validateInt(entry.deaths, 0, 9999, 0),
+            movements: validateInt(entry.movements, 0, 9999, 0),
+            score: validateInt(entry.score, 0, 999999, 0),
             date: new Date().toLocaleDateString('pt-BR')
         });
-        localStorage.setItem(`${STORAGE_PREFIX}ranking`, JSON.stringify(userEntries));
+        secureSave(`${STORAGE_PREFIX}ranking`, userEntries);
     },
 
     getRankingsByScore() {
@@ -148,7 +184,6 @@ export const Storage = {
             .slice(0, 10);
     },
 
-    // Aggregated rankings (sum of all levels per player)
     getAggregatedRankingsByScore() {
         const ranking = this.loadRanking();
         const grouped = {};
@@ -197,27 +232,22 @@ export const Storage = {
         return Object.values(grouped).sort((a, b) => a.movements - b.movements || b.score - a.score).slice(0, 10);
     },
 
-    // Stars system
     saveStars(level, data) {
+        const lv = validateInt(level, 1, 50, 1);
         const all = this.loadStars();
-        const prev = all[level];
+        const prev = all[lv];
         if (prev && prev.earned >= data.earned) {
-            all[level] = { ...data, isRecord: false };
+            all[lv] = { ...data, isRecord: false };
         } else {
-            all[level] = { ...data, isRecord: true };
+            all[lv] = { ...data, isRecord: true };
         }
-        localStorage.setItem(`${STORAGE_PREFIX}stars`, JSON.stringify(all));
-        return all[level];
+        secureSave(`${STORAGE_PREFIX}stars`, all);
+        return all[lv];
     },
 
     loadStars() {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}stars`);
-        if (!raw) return {};
-        try {
-            return JSON.parse(raw);
-        } catch {
-            return {};
-        }
+        const data = secureLoad(`${STORAGE_PREFIX}stars`);
+        return (data && typeof data === 'object') ? data : {};
     },
 
     getLevelStars(level) {
@@ -225,8 +255,10 @@ export const Storage = {
         return all[level] || null;
     },
 
-    // Benchmark (Kenji record calculation)
     calculateLevelBenchmark(levelData) {
+        if (!levelData || !levelData.map || !levelData.player) {
+            return { maxScore: 0, optimalMoves: 20 };
+        }
         const map = levelData.map;
         const player = levelData.player;
         const boss = levelData.boss;
@@ -247,7 +279,7 @@ export const Storage = {
 
         maxScore += coinCount * 100;
         maxScore += keyPos ? 200 : 0;
-        maxScore += 500; // level completion
+        maxScore += 500;
         if (boss) maxScore += 1000;
 
         let optimalMoves = 0;
@@ -269,18 +301,50 @@ export const Storage = {
         return { maxScore, optimalMoves: optimalMoves > 0 ? optimalMoves : 20 };
     },
 
+    validateRankingEntry(entry, levelData) {
+        if (!entry || typeof entry !== 'object') return false;
+        const benchmark = this.calculateLevelBenchmark(levelData);
+
+        const moves = validateInt(entry.movements, 0, 9999, 0);
+        const score = validateInt(entry.score, 0, 999999, 0);
+        const deaths = validateInt(entry.deaths, 0, 9999, 0);
+
+        if (moves <= 0 && benchmark.optimalMoves > 0) return false;
+
+        const minPossibleMoves = Math.max(1, Math.floor(benchmark.optimalMoves * 0.5));
+        if (moves < minPossibleMoves) return false;
+
+        const maxPossibleScore = benchmark.maxScore + (deaths * 0);
+        const maxPossibleWithDeaths = benchmark.maxScore + 100;
+        if (score > maxPossibleWithDeaths + 100) return false;
+
+        if (deaths === 0 && moves < benchmark.optimalMoves && benchmark.optimalMoves > 0) return false;
+
+        if (moves > 999 || deaths > 100 || score > 100000) return false;
+
+        return true;
+    },
+
     saveContinueState(data) {
-        localStorage.setItem(`${STORAGE_PREFIX}continue`, JSON.stringify(data));
+        if (!data || typeof data !== 'object') return;
+        const payload = {
+            level: validateInt(data.level, 0, 49, 0),
+            stats: data.stats ? {
+                coins: validateInt(data.stats.coins, 0, 100, 0),
+                keys: validateInt(data.stats.keys, 0, 10, 0),
+                deaths: validateInt(data.stats.deaths, 0, 9999, 0),
+                score: validateInt(data.stats.score, 0, 999999, 0),
+                movements: validateInt(data.stats.movements, 0, 9999, 0)
+            } : { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 },
+            stage: data.stage || null
+        };
+        secureSave(`${STORAGE_PREFIX}continue`, payload);
     },
 
     loadContinueState() {
-        const raw = localStorage.getItem(`${STORAGE_PREFIX}continue`);
-        if (!raw) return null;
-        try {
-            return JSON.parse(raw);
-        } catch {
-            return null;
-        }
+        const data = secureLoad(`${STORAGE_PREFIX}continue`);
+        if (!data) return null;
+        return data;
     },
 
     clearContinueState() {
@@ -288,10 +352,8 @@ export const Storage = {
     },
 
     clearAll() {
-        localStorage.removeItem(`${STORAGE_PREFIX}progress`);
-        localStorage.removeItem(`${STORAGE_PREFIX}workspace`);
-        localStorage.removeItem(`${STORAGE_PREFIX}continue`);
-        localStorage.removeItem(`${STORAGE_PREFIX}ranking`);
-        localStorage.removeItem(`${STORAGE_PREFIX}stars`);
+        Object.keys(localStorage)
+            .filter(k => k.startsWith(STORAGE_PREFIX))
+            .forEach(k => localStorage.removeItem(k));
     }
 };

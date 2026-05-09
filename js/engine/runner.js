@@ -105,7 +105,7 @@ export class Runner {
                 break;
             case 'wait':
                 if (this.dead) return;
-                await this.sleep(command.params.duration ?? 1000);
+                await this.sleep(Math.max(1000, (command.params.duration ?? 1) * 1000));
                 break;
         }
     }
