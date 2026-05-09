@@ -1,7 +1,7 @@
 # Contexto do Projeto - Block Engine MVP
 
 ## Data da Sessão
-08/05/2026
+09/05/2026
 
 ## Visão Geral
 MVP de um ambiente de programação visual (estilo Blockly simplificado) com mecânicas de jogo e gamificação. O jogador programa ações usando blocos de comandos para guiar um personagem através de fases/labirintos.
@@ -97,7 +97,7 @@ block-engine-mvp/
 - Tooltip com condições ao passar o mouse
 - Badge "Novo Recorde!" quando supera melhor resultado anterior
 
-## Problemas Resolvidos Nesta Sessão (08/05/2026)
+## Problemas Resolvidos Nesta Sessão (09/05/2026)
 
 ### 1. Ranking refatorado para tela dedicada
 - **Arquivos**: `index.html`, `js/app.js`, `js/engine/storage.js`
@@ -128,6 +128,50 @@ block-engine-mvp/
 ### 7. Estrelas com tooltip explicativo
 - **Arquivo**: `index.html`, `js/app.js`, `styles/blocks.css`
 - **Implementação**: Tooltip aparece no hover com condições de cada estrela e status (★ conquistado / ☆ pendente)
+
+### Sessão 09/05/2026
+
+#### 1. Persistência automática e auto-restore
+- **Arquivo**: `js/app.js`
+- **`autoRestoreIfNeeded()`**: Nova chamada no `init()`. Ao carregar a página, se existir progresso salvo no localStorage, navega automaticamente para a tela de jogo, restaura a fase correta, o workspace, música e UI. Não exibe o menu se o jogador já tinha uma sessão ativa.
+- **`beforeunload`**: Novo handler que salva `saveProgress()` + `workspaceManager.saveToStorage()` ao fechar/atualizar a página, garantindo que nenhum dado seja perdido.
+
+#### 2. Validação completa do sistema de estrelas (`agentica_stars`)
+- **Arquivo**: `js/engine/storage.js`
+- **`validateStarEntry()`**: Novo helper que valida `earned` (1-3), `deaths` (0-9999) e `movements` (0-9999) antes de usar. Retorna `null` se a estrutura for inválida.
+- **`loadStars()` reescrito**: Agora valida cada entrada individualmente por nível, descarta níveis fora de 1-50, rejeita arrays e objetos malformados. Envolvido em try/catch.
+- **`saveStars()` reescrito**: Valida entrada completa antes de salvar. `isRecord` só é `true` se `earned > prev.earned`. Try/catch geral com fallback seguro.
+- **`getLevelStars()`**: Usa `validateStarEntry()` — retorna `null` sempre que o dado estiver ausente ou corrompido, sem quebrar a UI.
+
+#### 3. Nova tabela de ranking de estrelas por usuário (`agentica_star_ranking`)
+- **Arquivo**: `js/engine/storage.js` e `js/app.js`
+- **Estrutura**: `{ "PlayerName": { "1": { earned, deaths, movements, score }, ... } }`
+- **`savePlayerStarRecord(name, level, data)`**: Só persiste se `earned > recorde anterior` do mesmo jogador na mesma fase. Valida nome (fallback `'Jogador Anônimo'`), nível (1-50), estrelas (1-3).
+- **`loadPlayerStarRecord(name, level)`**: Consulta segura com validação de cada campo.
+- **`loadStarRankingTable()`**: Recupera e valida a tabela completa. Ignora jogadores ou níveis com estrutura inválida.
+- **`getStarRankingForLevel(level)`**: Retorna todos os jogadores ordenados por estrelas (desc) e movimentos (asc).
+- **Integração**: `handleVictory()` em `app.js` chama `Storage.savePlayerStarRecord()` após o `saveStars` existente.
+
+#### 4. Nome padrão 'Jogador Anônimo'
+- **Arquivo**: `js/app.js`
+- `loadProgress()` agora faz fallback para `'Jogador Anônimo'` se o nome salvo estiver vazio ou for `null`. O menu pré-preenche com esse nome automaticamente.
+
+#### 5. Anti-tampering do localStorage
+- **Arquivo**: `js/engine/storage.js`
+- **`_saveMirror`**: Espelho em memória (`Map`) do último blob válido salvo para cada chave `agentica_*`.
+- **`secureSave()`**: Agora armazena o blob tanto no localStorage quanto no mirror.
+- **`secureLoad()` reescrita**: Em cada leitura:
+  - Se a chave foi deletada → restaura do mirror + `console.error`
+  - Se o blob está corrompido (assinatura inválida, JSON inválido, versão errada) → restaura do mirror + `console.error`
+  - Se o dado é válido → atualiza o mirror com o blob lido
+- **`startIntegrityCheck()`**: `setInterval` a cada 1.5s que varre todas as chaves do mirror e compara com o localStorage. Qualquer diferença (edição manual ou exclusão) é revertida automaticamente.
+- **`clearContinueState()` e `clearAll()`**: Agora também limpam o mirror, evitando que dados intencionalmente removidos sejam "restaurados".
+- **Mensagem no console**: `[Block Engine] ⛔ Modificação manual detectada no localStorage! A chave "X" foi alterada indevidamente...`
+
+#### 6. Try/catch em toda E/S do localStorage
+- **`secureSave()`**: Envolvida em try/catch silencioso.
+- **`clearContinueState()` / `clearAll()`**: try/catch no `removeItem`.
+- Todas as falhas de `JSON.stringify`, `btoa`, `localStorage.setItem`, `localStorage.removeItem` são silenciosamente engolidas sem travar a aplicação.
 
 ## Sessões Anteriores
 
