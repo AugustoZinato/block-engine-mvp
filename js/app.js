@@ -151,6 +151,9 @@ class App {
             document.getElementById('menuPlayerName').value = this.playerName;
             document.getElementById('menuPlayBtn').disabled = false;
         }
+
+        // Auto-restore game if there's saved progress
+        this.autoRestoreIfNeeded();
     }
 
     setupStageCallbacks() {
@@ -247,6 +250,12 @@ class App {
                 stage: this.stage.getState()
             });
             this.showView('menu');
+        });
+
+        // Save state on page close/refresh
+        window.addEventListener('beforeunload', () => {
+            this.saveProgress();
+            this.workspaceManager.saveToStorage();
         });
     }
 
@@ -475,7 +484,7 @@ class App {
             this.stats.deaths = this.validateStat(saved.deaths, 0, 9999);
             this.stats.score = this.validateStat(saved.score, 0, 999999);
             this.stats.movements = this.validateStat(saved.movements, 0, 9999);
-            this.playerName = (typeof saved.playerName === 'string') ? saved.playerName.trim().slice(0, 20) : '';
+            this.playerName = (typeof saved.playerName === 'string') ? saved.playerName.trim().slice(0, 20) || 'Jogador Anônimo' : 'Jogador Anônimo';
         }
     }
 
@@ -608,6 +617,14 @@ class App {
             earned: earnedStars,
             deaths: this.stats.deaths,
             movements: this.stats.movements
+        });
+
+        // Save per-player star ranking record (only if new record > previous)
+        Storage.savePlayerStarRecord(playerName, this.currentLevel + 1, {
+            earned: earnedStars,
+            deaths: this.stats.deaths,
+            movements: this.stats.movements,
+            score: this.stats.score
         });
 
         if (this.currentLevel < MAX_LEVELS - 1) {
@@ -796,6 +813,19 @@ class App {
             }
         }
         tooltip.classList.add('show');
+    }
+
+    autoRestoreIfNeeded() {
+        const saved = Storage.loadProgress();
+        if (!saved) return;
+
+        this.showView('game');
+        this.loadLevel(this.currentLevel);
+        this.pickRandomTrack();
+        this.pickRandomBg();
+        this.playBgMusic();
+        this.updateUI();
+        this.displayRankings();
     }
 
     displayRankings(mode, level) {

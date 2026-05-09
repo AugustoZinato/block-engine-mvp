@@ -12,28 +12,103 @@ function computeSignature(str) {
     return Math.abs(hash).toString(36);
 }
 
+// In-memory mirror of last valid blob for each key — detects manual tampering
+const _saveMirror = new Map();
+
+function logTamperWarning(key) {
+    console.error(
+        `[Block Engine] ⛔ Modificação manual detectada no localStorage!\n` +
+        `A chave "${key}" foi alterada indevidamente. Os dados originais foram restaurados automaticamente.\n` +
+        `Não manipule o localStorage manualmente — isso pode causar perda de progresso.`
+    );
+}
+
+function restoreFromMirror(key) {
+    const mirrorBlob = _saveMirror.get(key);
+    if (mirrorBlob !== undefined) {
+        localStorage.setItem(key, mirrorBlob);
+        try {
+            return JSON.parse(JSON.parse(atob(mirrorBlob)).p).d;
+        } catch {
+            return null;
+        }
+    }
+    localStorage.removeItem(key);
+    return null;
+}
+
 function secureSave(key, data) {
-    const payload = JSON.stringify({ v: STORAGE_VERSION, d: data });
-    const sig = computeSignature(payload);
-    const blob = btoa(JSON.stringify({ s: sig, p: payload }));
-    localStorage.setItem(key, blob);
+    try {
+        const payload = JSON.stringify({ v: STORAGE_VERSION, d: data });
+        const sig = computeSignature(payload);
+        const blob = btoa(JSON.stringify({ s: sig, p: payload }));
+        localStorage.setItem(key, blob);
+        _saveMirror.set(key, blob);
+    } catch {
+        // Silently fail - no errors propagated
+    }
 }
 
 function secureLoad(key) {
     const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    try {
-        const decoded = JSON.parse(atob(raw));
-        if (!decoded || !decoded.s || !decoded.p) return null;
-        const expectedSig = computeSignature(decoded.p);
-        if (decoded.s !== expectedSig) return null;
-        const parsed = JSON.parse(decoded.p);
-        if (parsed.v !== STORAGE_VERSION) return null;
-        return parsed.d;
-    } catch {
+
+    // Case 1: Key was deleted
+    if (raw === null) {
+        if (_saveMirror.has(key)) {
+            logTamperWarning(key);
+            return restoreFromMirror(key);
+        }
         return null;
     }
+
+    try {
+        const decoded = JSON.parse(atob(raw));
+        if (!decoded || !decoded.s || !decoded.p) {
+            logTamperWarning(key);
+            return restoreFromMirror(key);
+        }
+        const expectedSig = computeSignature(decoded.p);
+        if (decoded.s !== expectedSig) {
+            logTamperWarning(key);
+            return restoreFromMirror(key);
+        }
+        const parsed = JSON.parse(decoded.p);
+        if (parsed.v !== STORAGE_VERSION) {
+            logTamperWarning(key);
+            return restoreFromMirror(key);
+        }
+
+        _saveMirror.set(key, raw);
+        return parsed.d;
+    } catch {
+        logTamperWarning(key);
+        return restoreFromMirror(key);
+    }
 }
+
+// Periodic integrity check — detects live tampering between operations
+function startIntegrityCheck() {
+    setInterval(() => {
+        for (const [key, expectedBlob] of _saveMirror) {
+            try {
+                const currentBlob = localStorage.getItem(key);
+                if (currentBlob !== expectedBlob) {
+                    logTamperWarning(key);
+                    if (currentBlob === null) {
+                        localStorage.setItem(key, expectedBlob);
+                    } else {
+                        localStorage.setItem(key, expectedBlob);
+                    }
+                }
+            } catch {
+                // Silently skip if localStorage is unavailable
+            }
+        }
+    }, 1500);
+}
+
+// Start integrity monitor on module load
+startIntegrityCheck();
 
 function validateInt(value, min, max, def) {
     if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) return def;
@@ -232,27 +307,64 @@ export const Storage = {
         return Object.values(grouped).sort((a, b) => a.movements - b.movements || b.score - a.score).slice(0, 10);
     },
 
+    validateStarEntry(value) {
+        if (!value || typeof value !== 'object') return null;
+        return {
+            earned: validateInt(value.earned, 1, 3, 1),
+            deaths: validateInt(value.deaths, 0, 9999, 0),
+            movements: validateInt(value.movements, 0, 9999, 0)
+        };
+    },
+
     saveStars(level, data) {
-        const lv = validateInt(level, 1, 50, 1);
-        const all = this.loadStars();
-        const prev = all[lv];
-        if (prev && prev.earned >= data.earned) {
-            all[lv] = { ...data, isRecord: false };
-        } else {
-            all[lv] = { ...data, isRecord: true };
+        try {
+            const lv = validateInt(level, 1, 50, 1);
+            const entry = this.validateStarEntry(data);
+            if (!entry) return { earned: 1, deaths: 0, movements: 0, isRecord: false };
+
+            const all = this.loadStars();
+            const prev = all[lv];
+
+            let isRecord = false;
+            if (!prev || entry.earned > prev.earned) {
+                isRecord = true;
+            }
+
+            all[lv] = { ...entry, isRecord };
+            secureSave(`${STORAGE_PREFIX}stars`, all);
+            return all[lv];
+        } catch {
+            return { earned: 1, deaths: 0, movements: 0, isRecord: false };
         }
-        secureSave(`${STORAGE_PREFIX}stars`, all);
-        return all[lv];
     },
 
     loadStars() {
-        const data = secureLoad(`${STORAGE_PREFIX}stars`);
-        return (data && typeof data === 'object') ? data : {};
+        try {
+            const data = secureLoad(`${STORAGE_PREFIX}stars`);
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+
+            const result = {};
+            for (const key of Object.keys(data)) {
+                const level = parseInt(key, 10);
+                if (!isNaN(level) && level >= 1 && level <= 50) {
+                    const entry = this.validateStarEntry(data[key]);
+                    if (entry) result[level] = entry;
+                }
+            }
+            return result;
+        } catch {
+            return {};
+        }
     },
 
     getLevelStars(level) {
-        const all = this.loadStars();
-        return all[level] || null;
+        try {
+            const all = this.loadStars();
+            const lv = validateInt(level, 1, 50, 1);
+            return this.validateStarEntry(all[lv]);
+        } catch {
+            return null;
+        }
     },
 
     calculateLevelBenchmark(levelData) {
@@ -348,12 +460,117 @@ export const Storage = {
     },
 
     clearContinueState() {
-        localStorage.removeItem(`${STORAGE_PREFIX}continue`);
+        try {
+            localStorage.removeItem(`${STORAGE_PREFIX}continue`);
+            _saveMirror.delete(`${STORAGE_PREFIX}continue`);
+        } catch {
+            // Silently fail
+        }
     },
 
     clearAll() {
-        Object.keys(localStorage)
-            .filter(k => k.startsWith(STORAGE_PREFIX))
-            .forEach(k => localStorage.removeItem(k));
+        try {
+            const keys = Object.keys(localStorage).filter(k => k.startsWith(STORAGE_PREFIX));
+            keys.forEach(k => {
+                localStorage.removeItem(k);
+                _saveMirror.delete(k);
+            });
+        } catch {
+            // Silently fail
+        }
+    },
+
+    // ── Per-User Star Ranking Table ──
+    // Structure: { "PlayerName": { "1": { earned, deaths, movements, score }, ... } }
+
+    validatePlayerName(name) {
+        const cleaned = validateString(name, 20, '');
+        return cleaned || 'Jogador Anônimo';
+    },
+
+    loadStarRankingTable() {
+        try {
+            const data = secureLoad(`${STORAGE_PREFIX}star_ranking`);
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+            const result = {};
+            for (const playerName of Object.keys(data)) {
+                const levels = data[playerName];
+                if (!levels || typeof levels !== 'object' || Array.isArray(levels)) continue;
+                const validLevels = {};
+                for (const levelKey of Object.keys(levels)) {
+                    const lv = parseInt(levelKey, 10);
+                    if (!isNaN(lv) && lv >= 1 && lv <= 50) {
+                        const entry = this.validateStarEntry(levels[levelKey]);
+                        if (entry) validLevels[lv] = entry;
+                    }
+                }
+                if (Object.keys(validLevels).length > 0) {
+                    result[playerName] = validLevels;
+                }
+            }
+            return result;
+        } catch {
+            return {};
+        }
+    },
+
+    savePlayerStarRecord(playerName, level, data) {
+        try {
+            const name = this.validatePlayerName(playerName);
+            const lv = validateInt(level, 1, 50, 1);
+            const entry = this.validateStarEntry(data);
+            if (!entry) return null;
+
+            const table = this.loadStarRankingTable();
+            const playerLevels = table[name] || {};
+            const prev = playerLevels[lv];
+
+            // Only save if new star count is greater than previous record
+            if (prev && entry.earned <= prev.earned) return prev;
+
+            const record = {
+                earned: entry.earned,
+                deaths: entry.deaths,
+                movements: entry.movements,
+                score: validateInt(data.score, 0, 999999, 0)
+            };
+
+            playerLevels[lv] = record;
+            table[name] = playerLevels;
+            secureSave(`${STORAGE_PREFIX}star_ranking`, table);
+            return record;
+        } catch {
+            return null;
+        }
+    },
+
+    loadPlayerStarRecord(playerName, level) {
+        try {
+            const name = this.validatePlayerName(playerName);
+            const lv = validateInt(level, 1, 50, 1);
+            const table = this.loadStarRankingTable();
+            const playerLevels = table[name];
+            if (!playerLevels) return null;
+            return this.validateStarEntry(playerLevels[lv]);
+        } catch {
+            return null;
+        }
+    },
+
+    getStarRankingForLevel(level) {
+        try {
+            const lv = validateInt(level, 1, 50, 1);
+            const table = this.loadStarRankingTable();
+            const results = [];
+            for (const playerName of Object.keys(table)) {
+                const entry = this.validateStarEntry(table[playerName][lv]);
+                if (entry) {
+                    results.push({ name: playerName, ...entry });
+                }
+            }
+            return results.sort((a, b) => b.earned - a.earned || a.movements - b.movements);
+        } catch {
+            return [];
+        }
     }
 };
