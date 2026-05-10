@@ -2,6 +2,7 @@ export class Runner {
     constructor(stage, soundManager) {
         this.stage = stage;
         this.soundManager = soundManager;
+        this.playerStats = null;
         this.running = false;
         this.paused = false;
         this.dead = false;
@@ -10,6 +11,8 @@ export class Runner {
         this.onComplete = null;
         this.onError = null;
         this.onBlockExecute = null;
+        this.onUsePotion = null;
+        this.onUseShield = null;
     }
 
     setCallbacks({ onComplete, onError, onBlockExecute }) {
@@ -42,8 +45,7 @@ export class Runner {
                 if (this.paused) {
                     await this.waitForResume();
                 }
-                
-                // Check if character died during execution
+
                 if (this.dead) break;
             }
 
@@ -63,33 +65,18 @@ export class Runner {
     }
 
     async executeCommand(command, signal) {
-        // Stop immediately if dead
         if (this.dead || signal.aborted) return;
-        
+
         const delay = 400;
 
         switch (command.type) {
             case 'moveUp':
-                if (this.dead) return;
-                await this.stage.movePlayer('up');
-                if (this.dead) return;
-                await this.sleep(delay);
-                break;
             case 'moveDown':
-                if (this.dead) return;
-                await this.stage.movePlayer('down');
-                if (this.dead) return;
-                await this.sleep(delay);
-                break;
             case 'moveLeft':
-                if (this.dead) return;
-                await this.stage.movePlayer('left');
-                if (this.dead) return;
-                await this.sleep(delay);
-                break;
             case 'moveRight':
                 if (this.dead) return;
-                await this.stage.movePlayer('right');
+                const dirMap = { moveUp: 'up', moveDown: 'down', moveLeft: 'left', moveRight: 'right' };
+                await this.stage.movePlayer(dirMap[command.type]);
                 if (this.dead) return;
                 await this.sleep(delay);
                 break;
@@ -99,13 +86,28 @@ export class Runner {
                 if (this.dead) return;
                 await this.sleep(delay);
                 break;
+            case 'usar_pocao':
+                if (this.dead) return;
+                if (this.onUsePotion) this.onUsePotion();
+                await this.sleep(delay);
+                break;
+            case 'defender':
+                if (this.dead) return;
+                if (this.onUseShield) this.onUseShield();
+                await this.sleep(delay);
+                break;
+            case 'repetir':
             case 'repeat':
                 if (this.dead) return;
                 await this.executeRepeat(command, signal, delay);
                 break;
-            case 'wait':
+            case 'enquanto':
                 if (this.dead) return;
-                await this.sleep(command.params.duration ?? 1000);
+                await this.executeWhile(command, signal, delay);
+                break;
+            case 'se':
+                if (this.dead) return;
+                await this.executeIf(command, signal, delay);
                 break;
         }
     }
@@ -113,23 +115,112 @@ export class Runner {
     async executeRepeat(command, signal, delay) {
         const times = command.params.times ?? 2;
         const children = command.children;
-
         if (children.length === 0) return;
 
         for (let i = 0; i < times; i++) {
             if (signal.aborted || !this.running || this.dead) break;
-
             for (const child of children) {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
-
-                if (this.paused) {
-                    await this.waitForResume();
-                }
-                
-                // Check if died during repeat
+                if (this.paused) await this.waitForResume();
                 if (this.dead) break;
             }
+        }
+    }
+
+    async executeWhile(command, signal, delay) {
+        const children = command.children;
+        if (children.length === 0) return;
+
+        while (this.evaluateCondition(command.condition)) {
+            if (signal.aborted || !this.running || this.dead) break;
+            for (const child of children) {
+                if (signal.aborted || !this.running || this.dead) break;
+                await this.executeCommand(child, signal);
+                if (this.paused) await this.waitForResume();
+                if (this.dead) break;
+            }
+        }
+    }
+
+    async executeIf(command, signal, delay) {
+        const children = command.children;
+        const elseChildren = command.elseChildren || [];
+        if (children.length === 0 && elseChildren.length === 0) return;
+        const conditionMet = this.evaluateCondition(command.condition);
+        const branch = conditionMet ? children : elseChildren;
+
+        for (const child of branch) {
+            if (signal.aborted || !this.running || this.dead) break;
+            await this.executeCommand(child, signal);
+            if (this.paused) await this.waitForResume();
+            if (this.dead) break;
+        }
+    }
+
+    evaluateCondition(cond) {
+        if (!cond) return true;
+        switch (cond.type) {
+            case 'AND':
+                return this.evaluateCondition(cond.left) && this.evaluateCondition(cond.right);
+            case 'OR':
+                return this.evaluateCondition(cond.left) || this.evaluateCondition(cond.right);
+            case 'NOT':
+                return !this.evaluateCondition(cond.child);
+            case '<':
+                return this.evaluateSensor(cond.left) < this.evaluateSensor(cond.right);
+            case '>':
+                return this.evaluateSensor(cond.left) > this.evaluateSensor(cond.right);
+            case 'sensor':
+                return this.evaluateSensorValue(cond.sensor, cond.dir);
+            case 'number':
+                return cond.value;
+            default:
+                return true;
+        }
+    }
+
+    evaluateSensor(expr) {
+        if (!expr) return 0;
+        if (expr.type === 'number') return expr.value;
+        if (expr.type === 'sensor') {
+            const val = this.evaluateSensorValue(expr.sensor, expr.dir);
+            return typeof val === 'boolean' ? (val ? 1 : 0) : val;
+        }
+        return 0;
+    }
+
+    evaluateSensorValue(sensor, dir) {
+        const ps = this.playerStats;
+        const stage = this.stage;
+        if (!ps || !stage) return false;
+
+        switch (sensor) {
+            case 'sendo_atacado':
+                return stage.isPlayerUnderAttack();
+
+            case 'tem_escudo':
+                return ps.shield;
+
+            case 'tem_pocao':
+                return ps.inventory.potions;
+
+            case 'espinhos_em_pe':
+                return stage.isSpikeAdjacent(dir);
+
+            case 'inimigo':
+                return stage.isEnemyAdjacent(dir);
+
+            case 'vida_cheia':
+                return ps.hp >= ps.maxHp;
+
+            case 'vida_heroi_valor':
+                return ps.hp;
+
+
+
+            default:
+                return false;
         }
     }
 
@@ -161,7 +252,6 @@ export class Runner {
         }
     }
 
-    // Kill switch - stops all execution immediately when character dies
     kill() {
         this.dead = true;
         this.running = false;
@@ -169,7 +259,6 @@ export class Runner {
         if (this.abortController) {
             this.abortController.abort();
         }
-        // Freeze the player on stage
         if (this.stage) {
             this.stage.freezePlayer();
         }

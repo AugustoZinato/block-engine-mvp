@@ -148,8 +148,8 @@ class App {
         this.setupEventListeners();
         this.setupBgMusic();
         this.loadProgress();
+        this.runner.playerStats = this.playerStats;
         this.dashboard.update(this.playerStats);
-        this.setupPotionHandler();
         this.setupMenuListeners();
         this.setupRankingsViewListeners();
         this.setupStarTooltip();
@@ -193,12 +193,12 @@ class App {
             onChestCollect: async (item) => {
                 SoundManager.playCollect();
                 const msg = item === 'sword'
-                    ? ['⚔️ Espada encontrada!', 'Atributo ataque +1']
-                    : item === 'armor'
-                        ? ['🛡️ Armadura encontrada!', 'Atributo defesa +1']
+                    ? ['⚔️ Espada encontrada!', 'Ataque +1']
+                    : item === 'shield'
+                        ? ['🛡️ Escudo encontrado!', 'Carga de escudo +1']
                         : ['🧪 Poção encontrada!', 'Adicionada ao inventário'];
                 if (item === 'sword') this.playerStats.attack++;
-                if (item === 'armor') this.playerStats.defense++;
+                if (item === 'shield') this.playerStats.shield++;
                 if (item === 'potion') this.playerStats.inventory.potions++;
                 this.dashboard.update(this.playerStats);
                 this.saveProgress();
@@ -247,6 +247,20 @@ class App {
                 this.highlightBlock(index);
             }
         });
+        this.runner.onUsePotion = () => {
+            if (!this.playerStats.usePotion()) return;
+            this.stage.healGlow();
+            this.dashboard.update(this.playerStats);
+            this.saveProgress();
+        };
+        this.runner.onUseShield = () => {
+            if (this.playerStats.shield > 0 && this.stage.isPlayerUnderAttack()) {
+                this.playerStats.shield--;
+                this.stage.shieldBlockNextHit = true;
+                this.dashboard.update(this.playerStats);
+                this.saveProgress();
+            }
+        };
     }
 
     setupEventListeners() {
@@ -430,6 +444,7 @@ class App {
 
         if (continueState.playerStats) {
             this.playerStats = new PlayerStats(continueState.playerStats);
+            this.runner.playerStats = this.playerStats;
         }
         this.dashboard.update(this.playerStats);
 
@@ -568,6 +583,7 @@ class App {
             levelCopy.spikes = levelData.spikes.map(s => ({ ...s }));
         }
 
+        this.stage.shieldBlockNextHit = false;
         this.stage.loadLevel(levelCopy, this.currentLevel);
         this.stage.startAI();
         this.updateUI();
@@ -582,7 +598,7 @@ class App {
         for (const cmd of commands) {
             if (['moveUp', 'moveDown', 'moveLeft', 'moveRight'].includes(cmd.type)) {
                 count++;
-            } else if (cmd.type === 'repeat' && cmd.children.length > 0) {
+            } else if (cmd.type === 'repetir' && cmd.children.length > 0) {
                 count += (cmd.params.times ?? 2) * this.countMovements(cmd.children);
             }
         }
@@ -594,8 +610,16 @@ class App {
 
         this.runner.stop();
         this.stage.resumeAI();
+        this.stage.shieldBlockNextHit = false;
 
         SoundManager.init();
+
+        if (!this.workspaceManager.validateSyntax()) {
+            this.showMessage('Erro de sintaxe!', 'Corrija os blocos antes de executar: "Então" deve estar dentro de um bloco "Se".');
+            this._modalAction = () => this.hideModal();
+            this._modalSecondaryAction = null;
+            return;
+        }
 
         const commands = this.parser.parse(document.getElementById('workspace'));
         this.currentRunMovements = this.countMovements(commands);
@@ -727,6 +751,11 @@ class App {
     }
 
     async handleEnemyDamage(amount, source) {
+        if (source !== 'spike' && this.stage.shieldBlockNextHit) {
+            this.stage.shieldBlockNextHit = false;
+            return;
+        }
+
         const hpBefore = this.playerStats.hp;
         this.playerStats.takeDamage(amount);
         this.dashboard.update(this.playerStats);
@@ -751,9 +780,7 @@ class App {
                 spike: '🔺 Espinhos!'
             };
             await this.modalManager.show(sourceNames[source] || '💥 Ataque!',
-                hpLoss > 0
-                    ? `Sofreu ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`
-                    : `Sua armadura absorveu o ataque! Defesa: ${this.playerStats.defense}`);
+                `Sofreu ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`);
         }
     }
 
@@ -885,21 +912,6 @@ class App {
             }
         }
         tooltip.classList.add('show');
-    }
-
-    setupPotionHandler() {
-        this.dashboard.onUsePotion = () => {
-            if (this.runner.isRunning) return;
-            if (!this.playerStats.usePotion()) {
-                if (this.playerStats.hp >= this.playerStats.maxHp) {
-                    this.modalManager.show('💊', 'Sua vida já está cheia');
-                }
-                return;
-            }
-            this.stage.healGlow();
-            this.dashboard.update(this.playerStats);
-            this.saveProgress();
-        };
     }
 
     showChestTip() {

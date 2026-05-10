@@ -196,6 +196,18 @@
     border-radius: 0 0 0 var(--radius-md);
 }
 
+/* Então block (else branch) - sits flush below Se */
+.block[data-type="entao"] {
+    margin-top: -2px;
+}
+.block[data-type="entao"] > .repeat-head {
+    border-top: none;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top: 2px solid var(--color-control-dark);
+    background: rgba(255, 140, 0, 0.35);
+}
+
 /* Nested block container inside repeat body */
 .block-children {
     pointer-events: auto;
@@ -241,6 +253,94 @@
     border-color: var(--color-control);
 }
 
+/* ── Expression blocks ── */
+.block-expression {
+    background: rgba(147, 51, 234, 0.3);
+    border-color: rgba(147, 51, 234, 0.4);
+    display: inline-flex;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    min-height: 30px;
+    font-size: 0.8rem;
+    gap: var(--spacing-xs);
+}
+.block-expression .block-label {
+    flex: none;
+}
+.block-expression:hover {
+    background: rgba(147, 51, 234, 0.4);
+    border-color: #9333EA;
+}
+
+/* ── Sensor blocks (Condições) ── */
+.block-sensor {
+    background: rgba(34, 197, 94, 0.2);
+    border-color: rgba(34, 197, 94, 0.3);
+    display: inline-flex;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    min-height: 30px;
+    font-size: 0.8rem;
+    cursor: grab;
+}
+.block-sensor:hover {
+    background: rgba(34, 197, 94, 0.3);
+    border-color: #22C55E;
+}
+/* ── Condition slot inside C-blocks ── */
+.condition-slot {
+    display: inline-flex;
+    align-items: center;
+    min-width: 60px;
+    min-height: 28px;
+    border: 2px dashed rgba(147, 51, 234, 0.3);
+    border-radius: var(--radius-sm);
+    padding: 2px var(--spacing-xs);
+    margin: 0 var(--spacing-xs);
+    background: rgba(0, 0, 0, 0.15);
+    transition: border-color var(--transition-fast);
+    vertical-align: middle;
+}
+.condition-slot:empty {
+    border-color: rgba(147, 51, 234, 0.2);
+}
+.condition-slot.drag-over {
+    border-color: #9333EA;
+    background: rgba(147, 51, 234, 0.1);
+}
+.condition-placeholder {
+    font-size: 0.65rem;
+    color: rgba(147, 51, 234, 0.4);
+    font-style: italic;
+    opacity: 0.6;
+}
+
+/* ── Expression sub-slot (for AND/OR/NOT/<> children) ── */
+.expr-slot {
+    display: inline-flex;
+    align-items: center;
+    min-width: 30px;
+    min-height: 24px;
+    border: 1.5px dashed rgba(147, 51, 234, 0.25);
+    border-radius: var(--radius-xs);
+    padding: 1px;
+    margin: 0 2px;
+    vertical-align: middle;
+    transition: border-color var(--transition-fast);
+}
+.expr-slot.drag-over {
+    border-color: #9333EA;
+    background: rgba(147, 51, 234, 0.08);
+}
+.expr-slot:empty::after {
+    content: '?';
+    font-size: 0.65rem;
+    color: rgba(147, 51, 234, 0.3);
+    padding: 0 4px;
+    pointer-events: none;
+}
+
+/* ── Palette category colors ── */
+.category-expression { color: #9333EA; border-color: #9333EA; }
+
 /* Palette */
 .palette {
     background: var(--color-bg-dark);
@@ -250,6 +350,21 @@
     border: 1px solid var(--color-border-purple);
     border-right: 1px solid var(--color-border-purple);
     max-width: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary) transparent;
+}
+.palette::-webkit-scrollbar {
+    width: 6px;
+}
+.palette::-webkit-scrollbar-track {
+    background: transparent;
+}
+.palette::-webkit-scrollbar-thumb {
+    background: var(--color-primary);
+    border-radius: 3px;
+}
+.palette::-webkit-scrollbar-thumb:hover {
+    background: var(--color-primary-dark);
 }
 
 .palette-title {
@@ -279,6 +394,7 @@
 .category-action { color: var(--color-primary-light); border-color: var(--color-primary); }
 .category-control { color: #FF8C00; border-color: #FF8C00; }
 .category-event { color: var(--color-event-light); border-color: var(--color-event); }
+.category-sensor { color: #22C55E; border-color: #22C55E; }
 
 .palette-blocks {
     display: flex;
@@ -461,6 +577,47 @@
     border-color: var(--color-primary);
     background: rgba(236, 91, 19, 0.1);
     box-shadow: inset 0 0 20px rgba(236, 91, 19, 0.1);
+}
+
+.workspace.syntax-error {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.05);
+    box-shadow: inset 0 0 20px rgba(239, 68, 68, 0.1);
+}
+
+.syntax-error-msg {
+    position: relative;
+    font-size: 0.7rem;
+    color: #ef4444;
+    font-weight: 600;
+    background: rgba(239, 68, 68, 0.12);
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    white-space: nowrap;
+    margin-left: auto;
+    flex-shrink: 0;
+    cursor: help;
+    overflow: visible;
+}
+
+.syntax-error-msg[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: fixed;
+    bottom: auto;
+    top: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #f3f4f6;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    font-weight: 400;
+    z-index: 100;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 .workspace-placeholder {

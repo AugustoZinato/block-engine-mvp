@@ -14,21 +14,16 @@ export class Dashboard {
                 <div class="hud-stat" title="Ataque">
                     ⚔️ <span id="hudAtk">1</span>
                 </div>
-                <div class="hud-stat" title="Defesa">
-                    🛡️ <span id="hudDef">1</span>
+                <div class="hud-stat" title="Escudo">
+                    🛡️ <span id="hudShield">0</span>
                 </div>
                 <div class="hud-stat" title="Poções">
                     🧪 <span id="hudPotions">0</span>
                 </div>
-                <button class="hud-btn" id="hudUsePotion">Usar</button>
             `;
             const wrapper = document.getElementById('gameWrapper');
             wrapper.insertBefore(this.el, wrapper.firstChild);
         }
-        this.onUsePotion = null;
-        this.el.querySelector('#hudUsePotion').addEventListener('click', () => {
-            if (this.onUsePotion) this.onUsePotion();
-        });
     }
 
     update(stats) {
@@ -41,7 +36,7 @@ export class Dashboard {
 
         document.getElementById('hudHpText').textContent = `${stats.hp}/${stats.maxHp}`;
         document.getElementById('hudAtk').textContent = stats.attack;
-        document.getElementById('hudDef').textContent = stats.defense;
+        document.getElementById('hudShield').textContent = stats.shield;
         document.getElementById('hudPotions').textContent = stats.inventory.potions;
     }
 

@@ -36,6 +36,7 @@ export class Stage {
         this.onGetPlayerAttack = null;
         this.onPlayerTakeDamage = null;
         this.currentLevelNum = 1;
+        this.shieldBlockNextHit = false;
     }
 
     setCallbacks(callbacks) {
@@ -553,7 +554,7 @@ export class Stage {
     openChest() {
         const rand = Math.random();
         if (rand < 0.33) return 'sword';
-        if (rand < 0.66) return 'armor';
+        if (rand < 0.66) return 'shield';
         return 'potion';
     }
 
@@ -929,7 +930,53 @@ export class Stage {
                 continue;
             }
 
-            this.renderProjectileOnCell(proj);
+                this.renderProjectileOnCell(proj);
         }
+    }
+
+    isPlayerUnderAttack() {
+        for (const enemy of this.activeEnemies) {
+            if (enemy.alive && enemy.warningCell && enemy.warningCell.x === this.player.x && enemy.warningCell.y === this.player.y) return true;
+        }
+        if (this.bossEnemy?.alive && this.bossEnemy.warningCell &&
+            this.bossEnemy.warningCell.x === this.player.x && this.bossEnemy.warningCell.y === this.player.y) return true;
+        for (const proj of this.projectiles) {
+            if (!proj.active) continue;
+            const nx = proj.x + proj.dir.dx;
+            const ny = proj.y + proj.dir.dy;
+            if (nx === this.player.x && ny === this.player.y) return true;
+        }
+        for (const bat of this.activeEnemies) {
+            if (!bat.alive || bat.type !== 'bat') continue;
+            if (Math.abs(bat.x - this.player.x) + Math.abs(bat.y - this.player.y) <= 1) return true;
+        }
+        return false;
+    }
+
+    isSpikeAdjacent(dir) {
+        const dirs = dir ? [this.dirVector(dir)] : [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }];
+        if (!this.spikeActive) return false;
+        for (const d of dirs) {
+            const x = this.player.x + d.dx;
+            const y = this.player.y + d.dy;
+            if (this.spikes.some(s => s.x === x && s.y === y)) return true;
+        }
+        return false;
+    }
+
+    isEnemyAdjacent(dir) {
+        const dirs = dir ? [this.dirVector(dir)] : [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }];
+        for (const d of dirs) {
+            const x = this.player.x + d.dx;
+            const y = this.player.y + d.dy;
+            if (this.isEnemyAt(x, y)) return true;
+            if (this.isOnBossCell(x, y)) return true;
+        }
+        return false;
+    }
+
+    dirVector(dir) {
+        const map = { cima: { dx: 0, dy: -1 }, baixo: { dx: 0, dy: 1 }, esquerda: { dx: -1, dy: 0 }, direita: { dx: 1, dy: 0 } };
+        return map[dir] || { dx: 0, dy: -1 };
     }
 }

@@ -1,7 +1,7 @@
 # Contexto do Projeto - Block Engine MVP
 
 ## Data da Sessão
-09/05/2026
+10/05/2026
 
 ## Visão Geral
 MVP de um ambiente de programação visual (estilo Blockly simplificado) com mecânicas de jogo e gamificação. O jogador programa ações usando blocos de comandos para guiar um personagem através de fases/labirintos.
@@ -32,13 +32,24 @@ MVP de um ambiente de programação visual (estilo Blockly simplificado) com mec
 - ✅ Bug da porta corrigido (doorUnlocked definido corretamente)
 - ✅ Ranking salvo automaticamente a cada fase completada
 - ✅ Contador de movimentos (apenas blocos de movimento, ignorando attack/repeat)
-- ✅ Sistema de baús com 3 itens aleatórios (espada, armadura, poção)
-- ✅ Atributos de RPG (HP, Ataque, Defesa, poções) com persistência entre fases
-- ✅ Mecânica de dano com absorção de armadura (defesa reduz dano antes da vida)
-- ✅ Dashboard/HUD com barra de HP colorida (verde/amarelo/vermelho), ATK, DEF, botão de poção
+- ✅ Sistema de baús com 3 itens aleatórios (espada, escudo, poção)
+- ✅ Atributos de RPG (HP, Ataque, Escudo, poções) com persistência entre fases
+- ✅ Dashboard/HUD com barra de HP colorida (verde/amarelo/vermelho), ATK, escudo, botão de poção
 - ✅ Sistema de modais assíncronos com Promise (pausa execução até fechar)
 - ✅ Feedback visual: damage flash no HUD, heal glow no ator, animação pulsante no baú
 - ✅ Tooltip explicativo de baú exibido uma única vez
+- ✅ Blocos condicionais: Se, Enquanto, Então (else)
+- ✅ Sistema de Expressões: E, OU, NEGAR, &lt;, &gt;
+- ✅ Sensores: Sendo Atacado, Tem Escudo, Tem Poção, Espinhos em Pé, Inimigo, Vida Cheia, Vida Herói
+- ✅ Validação de sintaxe com tooltip e mensagens de erro detalhadas
+- ✅ Bloco Defender com consumo de escudo sob ataque
+- ✅ Escudo inicial = 1 (sem defesa passiva)
+- ✅ NEGAR aceita E, OU, &lt;, &gt; dentro dele
+- ✅ &lt;/&gt; rejeita E, OU, NEGAR no slot esquerdo
+- ✅ Limite de 4 níveis de aninhamento para expressões
+- ✅ Placeholder visual (`?`) em expr-slots vazios
+- ✅ Detecção do slot mais interno no Drag & Drop (bounding rect por área)
+- ✅ Proteção contra sobrescrita de condição já preenchida
 
 ### Blocos Disponíveis
 | Tipo | Label | Ícone | Categoria |
@@ -48,7 +59,18 @@ MVP de um ambiente de programação visual (estilo Blockly simplificado) com mec
 | moveLeft | Mover Para Esquerda | ⬅️ | Ação (Azul) |
 | moveRight | Mover Para Direita | ➡️ | Ação (Azul) |
 | attack | Atacar | ⚔️ | Ação (Azul) |
-| repeat | Repetir | 🔁 | Controle (Laranja) |
+| usar_pocao | Usar Poção | 🧪 | Ação (Azul) |
+| defender | Defender | 🛡️ | Ação (Azul) |
+| repetir | Repetir | 🔁 | Controle (Laranja) |
+| enquanto | Enquanto | 🔄 | Controle (Laranja) |
+| se | Se | ❓ | Controle (Laranja) |
+| entao | Então | ↩️ | Controle (Laranja) |
+| AND | E | — | Expressão (Roxo) |
+| OR | OU | — | Expressão (Roxo) |
+| NOT | NEGAR | — | Expressão (Roxo) |
+| lt | &lt; | — | Expressão (Roxo) |
+| gt | &gt; | — | Expressão (Roxo) |
+| sensor | (vários) | — | Sensor (Verde) |
 
 ## Estrutura de Arquivos
 
@@ -109,78 +131,66 @@ block-engine-mvp/
 - Tooltip com condições ao passar o mouse
 - Badge "Novo Recorde!" quando supera melhor resultado anterior
 
-## Problemas Resolvidos Nesta Sessão (09/05/2026)
+## Problemas Resolvidos Nesta Sessão (10/05/2026)
 
-### 1. Sistema de Baús com Itens Aleatórios
-- **Arquivos**: `js/components/Stage.js`, `js/app.js`, `index.html`, `styles/stage.css`
-- **Implementação**: Baú spawna a cada 3 níveis (1, 4, 7, 13, 16, 19, 22, 28, 31, 34, 37, 43, 46, 49) em célula `path` aleatória, nunca em níveis de boss (5, 10, 15, 20, 25, 30, 35, 40, 45, 50). Ao coletar, modal oferece 1 de 3 itens com 33% de chance: espada (+1 ATK), armadura (+1 DEF), poção (+1 inventário). Coleta usa `await` para pausar runner.
+### 1. Rejeição de AND/OR/NOT em `<`/`>`
+- **Arquivo**: `js/components/dragDrop.js`
+- **Problema**: Blocos `E`, `OU` e `NEGAR` podiam ser arrastados para o slot esquerdo de `<`/`>`, mas a comparação numérica não aceita operadores lógicos.
+- **Solução**: Adicionado `'AND', 'OR'` à lista de rejeição no `lt`/`gt` handler (linha 146). Também adicionada validação de sintaxe correspondente em `workspace.js`.
 
-### 2. Atributos de RPG (PlayerStats)
-- **Arquivo**: `js/actors/player.js`
-- **Implementação**: Classe `PlayerStats` com `hp` (5), `maxHp` (5), `attack` (1), `defense` (1), `potions` (0). `takeDamage(amount)`: defesa absorve primeiro, excesso vai para HP. `heal(amount)`: cura respeitando maxHp. `usePotion()`: consome 1 poção, cura 1 HP. `reset()`: valores padrão. `toJSON()`: serialização.
+### 2. Condição não sobrescreve mais ao dropar sobre bloco existente
+- **Arquivo**: `js/components/dragDrop.js`
+- **Problema**: Arrastar um sensor (ex: `tem_escudo`) sobre um `NEGAR` dentro do slot de condição substituía o `NEGAR` pelo sensor, porque o drop caía no `condition-slot` (que faz `innerHTML = ''`).
+- **Solução**: Adicionado `hasChild` guard no condition-slot handler — se já houver um bloco, o drop é rejeitado.
 
-### 3. Mecânica de Dano com Absorção
-- **Arquivo**: `js/actors/player.js`
-- **Implementação**: Dano bruto é reduzido pela defesa primeiro. Ex: 3 de dano com 1 defesa → defesa = 0, HP -= 2. Inimigo causa 1 de dano bruto. Boss causa 3 de dano bruto. HP persiste entre fases. Morte reseta todos os atributos.
+### 3. Drop no slot mais interno
+- **Arquivo**: `js/components/dragDrop.js`
+- **Problema**: `e.target.closest('.expr-slot')` encontrava o slot *mais externo* (ex: slot direito do `E`) em vez do slot *mais interno* (ex: slot do `NEGAR`), pois o `NEGAR` está dentro do `E`.
+- **Solução**: 
+  - Se `closest()` achar um slot não-vazio, ignora e usa fallback por bounding rect.
+  - O fallback agora seleciona o slot de **menor área** (o mais profundamente aninhado), tanto no `drop` quanto no `dragover`.
 
-### 4. Dashboard/HUD com Barra de HP
-- **Arquivos**: `js/ui/dashboard.js`, `styles/ui.css`
-- **Implementação**: Classe `Dashboard` gera HUD com barra de HP colorida (verde >60%, amarelo 30-60%, vermelho <30%), ATK, DEF, contagem de poções, botão "Usar". `damageFlash()` — flash vermelho no HUD ao sofrer dano. Botão de poção desabilitado durante execução.
+### 4. Placeholder visual em expr-slots vazios
+- **Arquivo**: `styles/blocks.css`
+- **Problema**: Expr-slots vazios não tinham indicação visual de onde soltar blocos.
+- **Solução**: Adicionado `.expr-slot:empty::after` com `content: '?'` translúcido.
 
-### 5. Sistema de Modais Assíncronos
-- **Arquivo**: `js/ui/modals.js`
-- **Implementação**: Classe `ModalManager` usa Promise para pausar runner até fechamento do modal. Reutiliza `app._modalAction` para evitar conflito com addEventListener. Subtipos: baú, inimigo, boss, poção, HP cheio.
+### 5. Validação de sintaxe para AND/OR/NOT em `<`/`>`
+- **Arquivo**: `js/components/workspace.js`
+- **Implementação**: Adicionado check para `['AND', 'OR', 'NOT']` dentro do slot de `<`/`>` no `validateSyntax()`, com mensagem: `'Comparação (< >) não aceita E/OU/NEGAR'`.
 
-### 6. Feedback Visual e UX
-- **Arquivos**: `js/components/Stage.js`, `js/app.js`, `styles/animations.css`, `styles/ui.css`
-- **Implementação**: `healGlow()` — animação verde no ator ao usar poção. `chestFloat` — animação pulsante no ícone do baú. `.damage-flash` — flash vermelho no HUD. Tooltip de baú (`showChestTip()`) exibido uma única vez (`agentica_chest_tip_shown`). Legenda 🧰 adicionada ao stage.
+### 6. Limite de aninhamento de expressões (4 níveis)
+- **Arquivo**: `js/components/workspace.js`
+- **Implementação**: Adicionado método `checkDepth(block, depth)` que percorre recursivamente blocos de expressão (AND/OR/NOT/lt/gt). Se `depth > 4`, retorna erro. Integrado em `validateSyntax()` para verificar o condition-slot de todo `Se`/`Enquanto`.
 
-### 7. Persistência e Integração
-- **Arquivos**: `js/engine/storage.js`, `js/app.js`
-- **Implementação**: `playerStats` salvo em `saveProgress()` e carregado em `loadProgress()`. PLAY chama `playerStats.reset()`. `handleDefeat()` reseta stats e atualiza HUD. `btnBackToMenu` salva stats em continueState. `resumeFromContinue()` restaura stats. Prev/Next bloqueados durante execução.
+### 7. Light mode syntax-error CSS
+- **Arquivo**: `styles/design-system.css`
+- **Problema**: Em light mode, `.workspace.syntax-error` era sobrescrito por `html.light .workspace` (maior especificidade).
+- **Solução**: Adicionado `html.light .workspace.syntax-error` com borda/bg vermelhos.
 
-### 8. Categoria "Blocos" no Ranking (substitui "Mortes")
-- **Arquivos**: `js/app.js`, `js/engine/storage.js`, `index.html`
-- **Implementação**: Categoria "Mortes" removida do ranking; substituída por "Blocos" (número de blocos na workspace ao vencer a fase). Quanto menor, melhor — incentiva soluções eficientes com poucos blocos.
-- `getRankingsByBlocks()` / `getRankingsByBlocksForLevel()` / `getAggregatedRankingsByBlocks()` — ordenação ascendente por `blocks`
-- `blockCount` capturado via `workspaceManager.getBlockCount()` no início de `handleVictory()` (antes do `clear()`)
-- Mock atualizado: Kenji usa 3-6 blocos por fase, Mori usa 6-10 blocos
-- Tab e panel `viewRankingDeaths` renomeados para `viewRankingBlocks` no HTML
-- Proteção `?? 999` nos sorts para entries antigas sem `blocks`
+### 8. Help modal atualizado
+- **Arquivo**: `index.html`
+- **Alteração**: Seção de Expressões documenta que `<`/`>` não aceitam E/OU/NEGAR e o limite de 4 níveis. Seção de Erros adiciona as duas novas mensagens.
 
 ## Sessões Anteriores
 
+### Sessão 09/05/2026
+- Sistema de baús com itens aleatórios (espada/armadura/poção)
+- Atributos de RPG (PlayerStats: HP, ATK, DEF, poções)
+- Mecânica de dano com absorção de armadura
+- Dashboard/HUD com barra de HP
+- Sistema de modais assíncronos
+- Feedback visual (heal glow, damage flash, chest float)
+- Categoria "Blocos" no ranking (substitui "Mortes")
+
 ### Sessão 08/05/2026
-
-### 1. Ranking refatorado para tela dedicada
-- **Arquivos**: `index.html`, `js/app.js`, `js/engine/storage.js`
-- **Alteração**: Ranking removido da view do jogo; movido para tela dedicada com seletor de nível e modo Global
-
-### 2. Mock data sempre visível
-- **Arquivo**: `js/engine/storage.js`
-- **Causa**: Mock só aparecia se ranking estivesse vazio, e entradas filtradas por nível escondiam Kenji/Mori
-- **Solução**: `loadRanking()` sempre mescla `[...MOCK_RANKINGS, ...userEntries]`; `saveRanking()` filtra mock antes de persistir
-
-### 3. Sistema de 3 Estrelas implementado
-- **Arquivos**: `js/app.js` (handleVictory), `js/engine/storage.js` (saveStars/loadStars)
-- **Implementação**: Estrelas calculadas na vitória, salvas no localStorage, exibidas no header com tooltip
-
-### 4. Bug "userEntries is not iterable"
-- **Arquivo**: `js/engine/storage.js`
-- **Causa**: `JSON.parse()` retornava objeto não-array se localStorage tivesse dado corrompido
-- **Solução**: Adicionado `Array.isArray(parsed)` check em `loadRanking()` e `addRankingEntry()`
-
-### 5. Ranking global agregado
-- **Arquivo**: `js/engine/storage.js`
-- **Implementação**: `getAggregatedRankingsByScore/Deaths/Movements()` agrupam por nome, somam métricas. (Nota: em 09/05/2026 a categoria "Mortes" foi substituída por "Blocos")
-
-### 6. Comparação percentual com recorde
-- **Arquivo**: `js/engine/storage.js` (calculateLevelBenchmark), `js/app.js` (renderRankingList)
-- **Implementação**: BFS calcula caminho ótimo e score máximo teórico por fase
-
-### 7. Estrelas com tooltip explicativo
-- **Arquivo**: `index.html`, `js/app.js`, `styles/blocks.css`
-- **Implementação**: Tooltip aparece no hover com condições de cada estrela e status (★ conquistado / ☆ pendente)
+- Ranking refatorado para tela dedicada
+- Mock data sempre visível (Kenji/Mori)
+- Sistema de 3 Estrelas
+- Bug "userEntries is not iterable"
+- Ranking global agregado
+- Comparação percentual com BFS benchmark
+- Tooltip de estrelas
 
 ### Sessão 07/05/2026
 - Blocos aninhados (repeat com children)
@@ -200,7 +210,6 @@ block-engine-mvp/
 ## Próximos Passos Sugeridos
 
 ### Melhorias no Jogo
-- [ ] Adicionar blocos condicionais (Se/Se não)
 - [ ] Bloco "Virar Esquerda/Direita" (mudar orientação)
 - [ ] Bloco "Esperar" (wait por N ms)
 - [ ] Inimigos que andam (patrulha 1 célula por turno)
