@@ -1,7 +1,7 @@
 # Contexto do Projeto - Block Engine MVP
 
 ## Data da Sessão
-09/05/2026
+10/05/2026
 
 ## Visão Geral
 MVP de um ambiente de programação visual (estilo Blockly simplificado) com mecânicas de jogo e gamificação. O jogador programa ações usando blocos de comandos para guiar um personagem através de fases/labirintos.
@@ -32,6 +32,12 @@ MVP de um ambiente de programação visual (estilo Blockly simplificado) com mec
 - ✅ Bug da porta corrigido (doorUnlocked definido corretamente)
 - ✅ Ranking salvo automaticamente a cada fase completada
 - ✅ Contador de movimentos (apenas blocos de movimento, ignorando attack/repeat)
+- ✅ Sistema de playerId (identificador único por jogador, independente do nome)
+- ✅ Estrelas por jogador (cada jogador vê apenas suas próprias estrelas)
+- ✅ Stats por nível no ranking (delta em vez de cumulativo)
+- ✅ Backup criptografado com fallback para todas as 6 chaves do localStorage
+- ✅ Anti-tampering com mirror em memória e verificação periódica (1.5s)
+- ✅ Codificação base64 UTF-8 segura (TextEncoder/TextDecoder) em vez de btoa/atob
 
 ### Blocos Disponíveis
 | Tipo | Label | Ícone | Categoria |
@@ -145,12 +151,14 @@ block-engine-mvp/
 
 #### 3. Nova tabela de ranking de estrelas por usuário (`agentica_star_ranking`)
 - **Arquivo**: `js/engine/storage.js` e `js/app.js`
-- **Estrutura**: `{ "PlayerName": { "1": { earned, deaths, movements, score }, ... } }`
-- **`savePlayerStarRecord(name, level, data)`**: Só persiste se `earned > recorde anterior` do mesmo jogador na mesma fase. Valida nome (fallback `'Jogador Anônimo'`), nível (1-50), estrelas (1-3).
-- **`loadPlayerStarRecord(name, level)`**: Consulta segura com validação de cada campo.
+- **Estrutura**: `{ "playerId": { name, levels: { "1": { earned, deaths, movements, score }, ... } } }`
+- **`playerId`**: Identificador único gerado por `Date.now().toString(36) + '_' + random` no momento do Play. Persistido em `saveProgress()`, `saveContinueState()`, entradas de ranking e registros de estrelas.
+- **`savePlayerStarRecord(playerId, playerName, level, data)`**: Só persiste se `earned > recorde anterior` do mesmo jogador na mesma fase. Valida playerId (fallback gera novo ID), nome (fallback `'Jogador Anônimo'`), nível (1-50), estrelas (1-3).
+- **`loadPlayerStarRecord(playerId, level)`**: Consulta segura com validação de cada campo.
 - **`loadStarRankingTable()`**: Recupera e valida a tabela completa. Ignora jogadores ou níveis com estrutura inválida.
+- **`_migrateStarTable(data)`**: Migração automática do formato antigo (chaveado por nome) para o novo formato (chaveado por playerId). Gera IDs sintéticos `legacy_*` para dados antigos.
 - **`getStarRankingForLevel(level)`**: Retorna todos os jogadores ordenados por estrelas (desc) e movimentos (asc).
-- **Integração**: `handleVictory()` em `app.js` chama `Storage.savePlayerStarRecord()` após o `saveStars` existente.
+- **Integração**: `handleVictory()` em `app.js` chama `Storage.savePlayerStarRecord(this.playerId, playerName, ...)` após o `saveStars` existente.
 
 #### 4. Nome padrão 'Jogador Anônimo'
 - **Arquivo**: `js/app.js`
@@ -172,6 +180,53 @@ block-engine-mvp/
 - **`secureSave()`**: Envolvida em try/catch silencioso.
 - **`clearContinueState()` / `clearAll()`**: try/catch no `removeItem`.
 - Todas as falhas de `JSON.stringify`, `btoa`, `localStorage.setItem`, `localStorage.removeItem` são silenciosamente engolidas sem travar a aplicação.
+
+### Sessão 10/05/2026
+
+#### 1. Sistema de playerId (identificador único por jogador)
+- **Arquivo**: `js/app.js`, `js/engine/storage.js`
+- **`playerId`**: Gerado em `app.js` via `Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10)` ao clicar em Play.
+- **Propósito**: Referencia usuários de forma única, independente do nome (que pode mudar). Evita conflitos entre jogadores com mesmo nome.
+- **Persistência**: Salvo em `saveProgress()` e `saveContinueState()`, restaurado em `loadProgress()` e `resumeFromContinue()`.
+- **Uso em rankings**: Cada entrada de ranking (`agentica_ranking`) inclui `playerId`.
+- **Uso em estrelas**: `savePlayerStarRecord()` e `loadPlayerStarRecord()` usam `playerId` como chave na tabela `agentica_star_ranking`.
+- **Migração**: `_migrateStarTable()` converte automaticamente o formato antigo (chaveado por nome) para o novo (chaveado por playerId), gerando IDs `legacy_*` para dados pré-existentes.
+
+#### 2. Estrelas por jogador (per-player star display)
+- **Arquivo**: `js/app.js`
+- **`updateStarsUI()`**: Agora usa `Storage.loadPlayerStarRecord(this.playerId, level)` em vez de `Storage.getLevelStars()` (global). Cada jogador vê apenas SUAS estrelas.
+- **`updateStarTooltip()`**: Mesma mudança — tooltip de estrelas por jogador.
+- **`autoRestoreIfNeeded()`**: Popula `#playerName.value` com o nome salvo para carregar estrelas corretamente no auto-restore.
+- **`resumeFromContinue()`**: Lê nome do input do menu e define `#playerName.value` corretamente.
+
+#### 3. Stats por nível no ranking (per-level ranking stats)
+- **Arquivo**: `js/app.js`
+- **`_levelStartStats`**: Novo campo no constructor que captura snapshot dos stats cumulativos (`score`, `deaths`, `movements`) no início de cada fase via `loadLevel()`.
+- **`handleVictory()`**: Ranking entries agora usam delta por nível (`this.stats - _levelStartStats`) em vez de stats cumulativos. Permite que `validateRankingEntry()` aceite entradas de todas as fases.
+- **Estrelas**: Cálculo de estrelas (`levelDeaths`, `levelMovements`) também usa stats por nível, não cumulativos.
+
+#### 4. Backup criptografado para todas as chaves do localStorage
+- **Arquivo**: `js/engine/storage.js`
+- **`b64Encode()` / `b64Decode()`**: Novas funções que usam `TextEncoder`/`TextDecoder` para codificação base64 segura para UTF-8 (substitui `btoa`/`atob` que falham em caracteres não-Latin1 como acentos portugueses).
+- **`secureSave()` e `secureLoad()`**: Agora usam `b64Encode`/`b64Decode` — aceitam qualquer caractere Unicode sem lançar erro.
+- **`restoreFromMirror()`**: Também atualizado para usar `b64Decode`.
+- **`backupSave(key, data)`**: Usa `secureSave(key + '_backup', data)` — backup é blob assinado/criptografado, não JSON puro.
+- **`backupLoad(key)`**: Lê o dado bruto ANTES de chamar `secureLoad`, porque `secureLoad` → `restoreFromMirror` pode deletar a chave via `localStorage.removeItem()` se o mirror não a tiver e o dado for inválido. Inclui compatibilidade retroativa: lê JSON puro antigo e re-salva como blob assinado.
+- **`backupDelete(key)`**: Também limpa `_saveMirror` da chave de backup.
+
+Todas as 6 chaves `agentica_*` têm backup criptografado com fallback:
+
+| Chave principal | backupSave em | load com fallback |
+|---|---|---|
+| `agentica_progress` | `saveProgress()` | `loadProgress()` → `backupLoad` |
+| `agentica_workspace` | `saveWorkspace()` | `loadWorkspace()` → `backupLoad` |
+| `agentica_ranking` | `saveRanking()` + `addRankingEntry()` | `loadRanking()` + `addRankingEntry()` → `backupLoad` |
+| `agentica_stars` | `saveStars()` | `loadStars()` → `backupLoad` |
+| `agentica_continue` | `saveContinueState()` | `loadContinueState()` → `backupLoad` |
+| `agentica_star_ranking` | `savePlayerStarRecord()` | `loadStarRankingTable()` → `backupLoad` |
+
+- **`clearContinueState()`**: Também chama `backupDelete`.
+- **`clearAll()`**: Já chamava `backupDelete(k)` para cada chave.
 
 ## Sessões Anteriores
 

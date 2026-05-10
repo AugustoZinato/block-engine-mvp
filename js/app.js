@@ -97,6 +97,8 @@ class App {
     constructor() {
         this.currentLevel = 0;
         this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
+        this._levelStartStats = null;
+        this.playerId = '';
         this.playerName = '';
         this.bgMuted = false;
         this.rankMode = 'level';
@@ -246,6 +248,7 @@ class App {
             this.workspaceManager.saveToStorage();
             Storage.saveContinueState({
                 level: this.currentLevel,
+                playerId: this.playerId,
                 stats: { ...this.stats },
                 stage: this.stage.getState()
             });
@@ -289,6 +292,7 @@ class App {
                 return;
             }
             this.playerName = (typeof name === 'string') ? name.trim().slice(0, 20) : '';
+            this.playerId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
             document.getElementById('playerName').value = this.playerName;
             this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
             this.currentLevel = 0;
@@ -385,10 +389,12 @@ class App {
         const continueState = Storage.loadContinueState();
         if (!continueState) return;
 
+        const menuName = document.getElementById('menuPlayerName')?.value?.trim();
+        this.playerName = menuName || this.playerName || 'Jogador Anônimo';
+        this.playerId = continueState.playerId || this.playerId || '';
+        document.getElementById('playerName').value = this.playerName;
+
         this.currentLevel = this.validateStat(continueState.level, 0, 49);
-        this.playerName = (typeof document.getElementById('playerName').value === 'string')
-            ? document.getElementById('playerName').value.trim().slice(0, 20) || this.playerName
-            : this.playerName;
 
         this.showView('game');
 
@@ -484,6 +490,7 @@ class App {
             this.stats.deaths = this.validateStat(saved.deaths, 0, 9999);
             this.stats.score = this.validateStat(saved.score, 0, 999999);
             this.stats.movements = this.validateStat(saved.movements, 0, 9999);
+            this.playerId = (typeof saved.playerId === 'string') ? saved.playerId : '';
             this.playerName = (typeof saved.playerName === 'string') ? saved.playerName.trim().slice(0, 20) || 'Jogador Anônimo' : 'Jogador Anônimo';
         }
     }
@@ -497,6 +504,7 @@ class App {
             deaths: this.validateStat(this.stats.deaths, 0, 9999),
             score: this.validateStat(this.stats.score, 0, 999999),
             movements: this.validateStat(this.stats.movements, 0, 9999),
+            playerId: this.playerId,
             playerName: this.playerName
         });
     }
@@ -506,6 +514,12 @@ class App {
         this.currentLevel = this.validateStat(index, 0, 49);
         this.stats.coins = 0;
         this.stats.keys = 0;
+
+        this._levelStartStats = {
+            score: this.stats.score,
+            deaths: this.stats.deaths,
+            movements: this.stats.movements
+        };
 
         const levelData = getLevel(index);
         const levelCopy = {
@@ -598,12 +612,14 @@ class App {
             ? document.getElementById('playerName').value.trim().slice(0, 20) || 'Anônimo'
             : 'Anônimo';
 
+        const start = this._levelStartStats || { score: 0, deaths: 0, movements: 0 };
         const entry = {
+            playerId: this.playerId,
             name: playerName,
-            score: this.validateStat(this.stats.score, 0, 999999),
+            score: this.validateStat(this.stats.score - start.score, 0, 999999),
             level: this.validateStat(this.currentLevel + 1, 1, 50),
-            deaths: this.validateStat(this.stats.deaths, 0, 9999),
-            movements: this.validateStat(this.stats.movements, 0, 9999)
+            deaths: this.validateStat(this.stats.deaths - start.deaths, 0, 9999),
+            movements: this.validateStat(this.stats.movements - start.movements, 0, 9999)
         };
 
         const levelData = getLevel(this.currentLevel);
@@ -611,20 +627,22 @@ class App {
             Storage.addRankingEntry(entry);
         }
 
-        // Calculate stars
-        const earnedStars = 1 + (this.stats.deaths === 0 ? 1 : 0) + (this.currentRunMovements <= 20 ? 1 : 0);
+        // Calculate stars (per-level stats only)
+        const levelDeaths = this.stats.deaths - (start.deaths || 0);
+        const levelMovements = this.stats.movements - (start.movements || 0);
+        const earnedStars = 1 + (levelDeaths === 0 ? 1 : 0) + (this.currentRunMovements <= 20 ? 1 : 0);
         const starResult = Storage.saveStars(this.currentLevel + 1, {
             earned: earnedStars,
-            deaths: this.stats.deaths,
-            movements: this.stats.movements
+            deaths: levelDeaths,
+            movements: levelMovements
         });
 
         // Save per-player star ranking record (only if new record > previous)
-        Storage.savePlayerStarRecord(playerName, this.currentLevel + 1, {
+        Storage.savePlayerStarRecord(this.playerId, playerName, this.currentLevel + 1, {
             earned: earnedStars,
-            deaths: this.stats.deaths,
-            movements: this.stats.movements,
-            score: this.stats.score
+            deaths: levelDeaths,
+            movements: levelMovements,
+            score: entry.score
         });
 
         if (this.currentLevel < MAX_LEVELS - 1) {
@@ -771,7 +789,8 @@ class App {
     }
 
     updateStarsUI() {
-        const stars = Storage.getLevelStars(this.currentLevel + 1);
+        if (!this.playerId) return;
+        const stars = Storage.loadPlayerStarRecord(this.playerId, this.currentLevel + 1);
         for (let i = 0; i < 3; i++) {
             const starEl = document.getElementById(`headerStar${i + 1}`);
             if (starEl) {
@@ -796,8 +815,8 @@ class App {
 
     updateStarTooltip() {
         const tooltip = document.getElementById('starTooltip');
-        const stars = Storage.getLevelStars(this.currentLevel + 1);
-        if (!tooltip) return;
+        if (!tooltip || !this.playerId) return;
+        const stars = Storage.loadPlayerStarRecord(this.playerId, this.currentLevel + 1);
         for (let i = 0; i < 3; i++) {
             const icon = document.getElementById(`tipStar${i + 1}`);
             if (!icon) continue;
@@ -819,6 +838,7 @@ class App {
         const saved = Storage.loadProgress();
         if (!saved) return;
 
+        document.getElementById('playerName').value = this.playerName;
         this.showView('game');
         this.loadLevel(this.currentLevel);
         this.pickRandomTrack();

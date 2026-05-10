@@ -317,6 +317,41 @@ Levels are procedurally generated with **per-session seeded RNG** (seed = levelN
 #### 6. Try/catch em toda E/S do localStorage
 - `secureSave()`, `clearContinueState()`, `clearAll()` — todas as operações de `setItem`, `removeItem`, `JSON.stringify`, `btoa` são protegidas com try/catch silencioso, sem travar a aplicação.
 
+### Features Implemented (Session 10/05/2026)
+
+#### 1. Estrelas por jogador (per-player star display)
+- **`updateStarsUI()`** (`app.js`): Agora usa `Storage.loadPlayerStarRecord(this.playerName, level)` em vez de `Storage.getLevelStars()` (global). Cada jogador vê apenas SUAS estrelas.
+- **`updateStarTooltip()`** (`app.js`): Mesma mudança — tooltip de estrelas por jogador.
+- **`autoRestoreIfNeeded()`** (`app.js`): Popula `#playerName.value` com o nome salvo para que as estrelas carreguem corretamente no auto-restore.
+- **`resumeFromContinue()`** (`app.js`): Lê nome do input do menu (`#menuPlayerName`) e define `#playerName.value` corretamente.
+
+#### 2. Stats por nível no ranking (per-level ranking stats)
+- **`_levelStartStats`** (`app.js`): Novo campo no constructor que captura um snapshot dos stats cumulativos (`score`, `deaths`, `movements`) no início de cada fase via `loadLevel()`.
+- **`handleVictory()`** (`app.js`): Ranking entries agora usam delta por nível (`this.stats - _levelStartStats`) em vez de stats cumulativos. Isso permite que `validateRankingEntry()` aceite entradas de todas as fases (antes rejeitava após a fase 1 por comparar score cumulativo contra benchmark de fase única).
+- **Estrelas**: Cálculo de estrelas (`levelDeaths`, `levelMovements`) também usa stats por nível, não cumulativos.
+
+#### 3. Backup criptografado para todas as chaves do localStorage
+- **`b64Encode()` / `b64Decode()`** (`storage.js`): Novas funções que usam `TextEncoder`/`TextDecoder` para codificação base64 segura para UTF-8 (substitui `btoa`/`atob` que falham em caracteres não-Latin1 como acentos portugueses).
+- **`secureSave()` e `secureLoad()`** (`storage.js`): Agora usam `b64Encode`/`b64Decode` — aceitam qualquer caractere Unicode sem lançar erro.
+- **`restoreFromMirror()`** (`storage.js`): Também atualizado para usar `b64Decode`.
+- **`backupSave(key, data)`** (`storage.js`): Usa `secureSave(key + '_backup', data)` — backup é blob assinado/criptografado, não JSON puro.
+- **`backupLoad(key)`** (`storage.js`): Lê o dado bruto ANTES de chamar `secureLoad`, porque `secureLoad` → `restoreFromMirror` pode deletar a chave via `localStorage.removeItem()` se o mirror não a tiver e o dado for inválido. Inclui compatibilidade retroativa: lê JSON puro antigo e re-salva como blob assinado.
+- **`backupDelete(key)`** (`storage.js`): Também limpa `_saveMirror` da chave de backup.
+
+Todas as 6 chaves `agentica_*` agora têm backup criptografado com fallback:
+
+| Chave principal | backupSave em | loadProgress/loadWorkspace/etc com fallback |
+|---|---|---|
+| `agentica_progress` | ✅ `saveProgress()` | ✅ `loadProgress()` → `backupLoad` |
+| `agentica_workspace` | ✅ `saveWorkspace()` | ✅ `loadWorkspace()` → `backupLoad` |
+| `agentica_ranking` | ✅ `saveRanking()` + `addRankingEntry()` | ✅ `loadRanking()` + `addRankingEntry()` → `backupLoad` |
+| `agentica_stars` | ✅ `saveStars()` | ✅ `loadStars()` → `backupLoad` |
+| `agentica_continue` | ✅ `saveContinueState()` | ✅ `loadContinueState()` → `backupLoad` |
+| `agentica_star_ranking` | ✅ `savePlayerStarRecord()` | ✅ `loadStarRankingTable()` → `backupLoad` |
+
+- **`clearContinueState()`**: Também chama `backupDelete`.
+- **`clearAll()`**: Já chamava `backupDelete(k)` para cada chave.
+
 ## Known Limitations
 
 ## Command Reference
