@@ -78,6 +78,13 @@ All persistence goes through `Storage` module in `js/engine/storage.js`:
 - `calculateLevelBenchmark(levelData)` - BFS-based optimal moves and max score for comparison
 - `playerStats` in `saveProgress()`/`loadProgress()` - RPG attributes persistence
 - `agentica_chest_tip_shown` - flag for one-time chest tooltip
+- `validateStarEntry(value)` - validates star data structure (earned 1-3, deaths 0-9999, movements 0-9999)
+- `savePlayerStarRecord(name, level, data)` - per-user star ranking (only if earned > previous record)
+- `loadPlayerStarRecord(name, level)` - per-user star record lookup
+- `loadStarRankingTable()` - full star ranking table with validation
+- `getStarRankingForLevel(level)` - all players sorted by stars for a level
+- `secureSave()` / `secureLoad()` - signed blobs with in-memory mirror anti-tampering
+- `startIntegrityCheck()` - periodic 1.5s interval verifying localStorage integrity vs mirror
 
 ## Coding Standards
 
@@ -101,6 +108,7 @@ All persistence goes through `Storage` module in `js/engine/storage.js`:
 | moveRight | Mover Para Direita | action | blue |
 | attack | Atacar | action | blue |
 | repeat | Repetir | control | orange |
+| wait | Esperar | control | orange |
 
 ## Game Mechanics
 
@@ -328,6 +336,72 @@ Levels are procedurally generated with **per-session seeded RNG** (seed = levelN
 - Block count captured via `workspaceManager.getBlockCount()` at top of `handleVictory()` (before `workspaceManager.clear()`)
 - Mock data updated: Kenji 3-6 blocks, Mori 6-10 blocks
 - Backward compatibility: `?? 999` fallback for old entries without blocks field
+#### 1. Persistência automática e auto-restore
+- **`autoRestoreIfNeeded()`** (`app.js`): Chamada no `init()`. Ao carregar a página, se existir progresso salvo no localStorage, navega automaticamente para a tela de jogo, restaura a fase correta, o workspace, música e UI. Não exibe o menu se o jogador já tinha uma sessão ativa.
+- **`beforeunload`** (`app.js`): Novo handler que salva `saveProgress()` + `workspaceManager.saveToStorage()` ao fechar/atualizar a página, garantindo que nenhum dado seja perdido.
+
+#### 2. Validação completa do sistema de estrelas (`agentica_stars`)
+- **`validateStarEntry()`** (`storage.js`): Helper que valida `earned` (1-3), `deaths` (0-9999) e `movements` (0-9999). Retorna `null` se inválido.
+- **`loadStars()` reescrito**: Valida cada entrada individualmente por nível, descarta níveis fora de 1-50, rejeita arrays e objetos malformados. Envolvido em try/catch.
+- **`saveStars()` reescrito**: Valida entrada completa antes de salvar. `isRecord` só é `true` se `earned > prev.earned`. Try/catch geral com fallback seguro.
+- **`getLevelStars()`**: Usa `validateStarEntry()` — retorna `null` sempre que o dado estiver ausente ou corrompido, sem quebrar a UI.
+
+#### 3. Nova tabela de ranking de estrelas por usuário (`agentica_star_ranking`)
+- **Estrutura**: `{ "PlayerName": { "1": { earned, deaths, movements, score }, ... } }` em `storage.js`
+- **`savePlayerStarRecord(name, level, data)`**: Só persiste se `earned > recorde anterior` do mesmo jogador na mesma fase. Valida nome (fallback `'Jogador Anônimo'`), nível (1-50), estrelas (1-3).
+- **`loadPlayerStarRecord(name, level)`**: Consulta segura com validação de cada campo.
+- **`loadStarRankingTable()`**: Recupera e valida a tabela completa. Ignora jogadores ou níveis com estrutura inválida.
+- **`getStarRankingForLevel(level)`**: Retorna todos os jogadores ordenados por estrelas (desc) e movimentos (asc).
+- **Integração**: `handleVictory()` em `app.js` chama `Storage.savePlayerStarRecord()` após o `saveStars` existente.
+
+#### 4. Nome padrão 'Jogador Anônimo'
+- **`app.js loadProgress()`**: Fallback para `'Jogador Anônimo'` se o nome salvo estiver vazio ou for `null`. O menu pré-preenche com esse nome automaticamente.
+
+#### 5. Anti-tampering do localStorage
+- **`_saveMirror`** (`storage.js`): Espelho em memória (`Map`) do último blob válido salvo para cada chave `agentica_*`.
+- **`secureSave()`**: Armazena o blob no localStorage e no mirror.
+- **`secureLoad()` reescrita**: Em cada leitura verifica integridade — se a chave foi deletada ou corrompida (assinatura inválida, JSON inválido, versão errada), restaura do mirror e loga `console.error`.
+- **`startIntegrityCheck()`**: `setInterval` a cada 1.5s varre todas as chaves do mirror e compara com o localStorage. Qualquer diferença é revertida automaticamente.
+- **`clearContinueState()` e `clearAll()`**: Sincronizados com o mirror — limpam o espelho ao remover chaves intencionalmente.
+- **Mensagem no console**: `[Block Engine] ⛔ Modificação manual detectada no localStorage! A chave "X" foi alterada indevidamente...`
+
+#### 6. Try/catch em toda E/S do localStorage
+- `secureSave()`, `clearContinueState()`, `clearAll()` — todas as operações de `setItem`, `removeItem`, `JSON.stringify`, `btoa` são protegidas com try/catch silencioso, sem travar a aplicação.
+
+### Features Implemented (Session 10/05/2026)
+
+#### 1. Estrelas por jogador (per-player star display)
+- **`updateStarsUI()`** (`app.js`): Agora usa `Storage.loadPlayerStarRecord(this.playerName, level)` em vez de `Storage.getLevelStars()` (global). Cada jogador vê apenas SUAS estrelas.
+- **`updateStarTooltip()`** (`app.js`): Mesma mudança — tooltip de estrelas por jogador.
+- **`autoRestoreIfNeeded()`** (`app.js`): Popula `#playerName.value` com o nome salvo para que as estrelas carreguem corretamente no auto-restore.
+- **`resumeFromContinue()`** (`app.js`): Lê nome do input do menu (`#menuPlayerName`) e define `#playerName.value` corretamente.
+
+#### 2. Stats por nível no ranking (per-level ranking stats)
+- **`_levelStartStats`** (`app.js`): Novo campo no constructor que captura um snapshot dos stats cumulativos (`score`, `deaths`, `movements`) no início de cada fase via `loadLevel()`.
+- **`handleVictory()`** (`app.js`): Ranking entries agora usam delta por nível (`this.stats - _levelStartStats`) em vez de stats cumulativos. Isso permite que `validateRankingEntry()` aceite entradas de todas as fases (antes rejeitava após a fase 1 por comparar score cumulativo contra benchmark de fase única).
+- **Estrelas**: Cálculo de estrelas (`levelDeaths`, `levelMovements`) também usa stats por nível, não cumulativos.
+
+#### 3. Backup criptografado para todas as chaves do localStorage
+- **`b64Encode()` / `b64Decode()`** (`storage.js`): Novas funções que usam `TextEncoder`/`TextDecoder` para codificação base64 segura para UTF-8 (substitui `btoa`/`atob` que falham em caracteres não-Latin1 como acentos portugueses).
+- **`secureSave()` e `secureLoad()`** (`storage.js`): Agora usam `b64Encode`/`b64Decode` — aceitam qualquer caractere Unicode sem lançar erro.
+- **`restoreFromMirror()`** (`storage.js`): Também atualizado para usar `b64Decode`.
+- **`backupSave(key, data)`** (`storage.js`): Usa `secureSave(key + '_backup', data)` — backup é blob assinado/criptografado, não JSON puro.
+- **`backupLoad(key)`** (`storage.js`): Lê o dado bruto ANTES de chamar `secureLoad`, porque `secureLoad` → `restoreFromMirror` pode deletar a chave via `localStorage.removeItem()` se o mirror não a tiver e o dado for inválido. Inclui compatibilidade retroativa: lê JSON puro antigo e re-salva como blob assinado.
+- **`backupDelete(key)`** (`storage.js`): Também limpa `_saveMirror` da chave de backup.
+
+Todas as 6 chaves `agentica_*` agora têm backup criptografado com fallback:
+
+| Chave principal | backupSave em | loadProgress/loadWorkspace/etc com fallback |
+|---|---|---|
+| `agentica_progress` | ✅ `saveProgress()` | ✅ `loadProgress()` → `backupLoad` |
+| `agentica_workspace` | ✅ `saveWorkspace()` | ✅ `loadWorkspace()` → `backupLoad` |
+| `agentica_ranking` | ✅ `saveRanking()` + `addRankingEntry()` | ✅ `loadRanking()` + `addRankingEntry()` → `backupLoad` |
+| `agentica_stars` | ✅ `saveStars()` | ✅ `loadStars()` → `backupLoad` |
+| `agentica_continue` | ✅ `saveContinueState()` | ✅ `loadContinueState()` → `backupLoad` |
+| `agentica_star_ranking` | ✅ `savePlayerStarRecord()` | ✅ `loadStarRankingTable()` → `backupLoad` |
+
+- **`clearContinueState()`**: Também chama `backupDelete`.
+- **`clearAll()`**: Já chamava `backupDelete(k)` para cada chave.
 
 ## Known Limitations
 

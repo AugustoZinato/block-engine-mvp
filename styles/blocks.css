@@ -163,10 +163,6 @@
     flex-direction: row;
     min-height: 36px;
     position: relative;
-    /* Remove margin-left to align bar with left edge of head */
-    margin-left: -2px;
-    padding-left: 2px;
-    padding-bottom: 12px;
 }
 
 /* Vertical bar on the left - continuous from head */
@@ -175,25 +171,10 @@
     position: absolute;
     left: 0;
     top: 0;
-    bottom: 8px;
-    width: 4px;
-    background: var(--color-control);
-    border: 2px solid var(--color-control-dark);
-    border-radius: 0 0 0 var(--radius-md);
-}
-
-/* Bottom bar on the left side */
-.repeat-body::after {
-    content: "";
-    position: absolute;
-    left: 0;
     bottom: 0;
     width: 4px;
-    height: 12px;
     background: var(--color-control);
     border: 2px solid var(--color-control-dark);
-    border-top: none;
-    border-radius: 0 0 0 var(--radius-md);
 }
 
 /* Então block (else branch) - sits flush below Se */
@@ -658,6 +639,8 @@
     background: transparent;
     padding: 0;
     margin: var(--spacing-xs) 0;
+    width: auto;
+    align-self: flex-start;
 }
 
 /* Trash zone */

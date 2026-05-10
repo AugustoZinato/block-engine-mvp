@@ -89,12 +89,8 @@ export class WorkspaceManager {
             childrenContainer.className = 'block-children';
             body.appendChild(childrenContainer);
 
-            const foot = document.createElement('div');
-            foot.className = 'repeat-foot';
-
             block.appendChild(head);
             block.appendChild(body);
-            block.appendChild(foot);
             block.classList.add('block-repeat');
             block.draggable = false;
             block.removeAttribute('draggable');
@@ -169,7 +165,7 @@ export class WorkspaceManager {
             lt: 'expression',
             gt: 'expression',
             NOT: 'expression',
-            sensor: 'sensor'
+            sensor: 'sensor',
         };
         return map[type] ?? 'action';
     }
