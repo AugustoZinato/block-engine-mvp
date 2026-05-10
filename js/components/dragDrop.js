@@ -7,6 +7,7 @@ export class DragDropManager {
         this.soundManager = options.soundManager;
         this.draggedElement = null;
         this.dragSource = null;
+        this._guideInfo = null;
         this.init();
     }
 
@@ -209,12 +210,33 @@ export class DragDropManager {
                     this.reset();
                     return;
                 }
-                const parentBlock = childrenContainer.closest('.block');
+                const childBlocks = Array.from(childrenContainer.querySelectorAll(':scope > .block'));
+                let insertIndex = childBlocks.length;
+                for (let i = 0; i < childBlocks.length; i++) {
+                    const r = childBlocks[i].getBoundingClientRect();
+                    const midY = r.top + r.height / 2;
+                    if (e.clientY < midY) {
+                        insertIndex = i;
+                        break;
+                    }
+                }
                 if (data.source === 'palette') {
-                    this.workspaceManager.addNestedBlock(parentBlock, data);
+                    const block = this.workspaceManager.createBlockElement(data);
+                    if (insertIndex < childBlocks.length) {
+                        childrenContainer.insertBefore(block, childBlocks[insertIndex]);
+                    } else {
+                        childrenContainer.appendChild(block);
+                    }
+                    this.workspaceManager.blockCount++;
+                    this.workspaceManager.updateInfo();
+                    this.workspaceManager.saveToStorage();
                     if (this.soundManager) this.soundManager.playSnap();
                 } else if (data.source === 'workspace' && this.draggedElement) {
-                    childrenContainer.appendChild(this.draggedElement);
+                    if (insertIndex < childBlocks.length) {
+                        childrenContainer.insertBefore(this.draggedElement, childBlocks[insertIndex]);
+                    } else {
+                        childrenContainer.appendChild(this.draggedElement);
+                    }
                     this.workspaceManager.saveToStorage();
                 }
                 this.reset();
@@ -241,6 +263,16 @@ export class DragDropManager {
             if (childrenContainer) {
                 e.preventDefault();
                 childrenContainer.classList.add('drag-over');
+                const isExprOrSensor = this._draggedTypeIsExprOrSensor();
+                if (!isExprOrSensor) {
+                    this._updateInsertionGuide(childrenContainer, e);
+                }
+            } else {
+                const currentBlock = e.target.closest('.block-repeat');
+                const guideBlock = this._guideInfo?.container?.closest('.block-repeat');
+                if (!currentBlock || !guideBlock || currentBlock !== guideBlock) {
+                    this._removeInsertionGuide();
+                }
             }
             const conditionSlot = e.target.closest('.condition-slot');
             if (conditionSlot) {
@@ -275,6 +307,11 @@ export class DragDropManager {
             const childrenContainer = e.target.closest('.block-children');
             if (childrenContainer && !childrenContainer.contains(e.relatedTarget)) {
                 childrenContainer.classList.remove('drag-over');
+                const currentBlock = e.relatedTarget?.closest('.block-repeat');
+                const guideBlock = this._guideInfo?.container?.closest('.block-repeat');
+                if (!currentBlock || !guideBlock || currentBlock !== guideBlock) {
+                    this._removeInsertionGuide();
+                }
             }
             const conditionSlot = e.target.closest('.condition-slot');
             if (conditionSlot && !conditionSlot.contains(e.relatedTarget)) {
@@ -285,6 +322,53 @@ export class DragDropManager {
                 exprSlot.classList.remove('drag-over');
             }
         });
+    }
+
+    _draggedTypeIsExprOrSensor() {
+        if (!this.draggedElement) return false;
+        const type = this.draggedElement.dataset.type;
+        return ['AND', 'OR', 'lt', 'gt', 'NOT', 'sensor'].includes(type);
+    }
+
+    _updateInsertionGuide(container, e) {
+        this._cleanGuide();
+        const childBlocks = Array.from(container.querySelectorAll(':scope > .block'));
+        let insertIndex = childBlocks.length;
+        for (let i = 0; i < childBlocks.length; i++) {
+            const r = childBlocks[i].getBoundingClientRect();
+            const midY = r.top + r.height / 2;
+            if (e.clientY < midY) {
+                insertIndex = i;
+                break;
+            }
+        }
+        if (childBlocks.length === 0) {
+            container.classList.add('insert-into-empty');
+            this._guideInfo = { container, type: 'empty' };
+        } else if (insertIndex < childBlocks.length) {
+            childBlocks[insertIndex].classList.add('insert-above');
+            this._guideInfo = { container, type: 'above', ref: childBlocks[insertIndex] };
+        } else {
+            container.classList.add('insert-after');
+            this._guideInfo = { container, type: 'after' };
+        }
+    }
+
+    _cleanGuide() {
+        if (!this._guideInfo) return;
+        const { container, type, ref } = this._guideInfo;
+        if (type === 'empty') {
+            container.classList.remove('insert-into-empty');
+        } else if (type === 'above' && ref) {
+            ref.classList.remove('insert-above');
+        } else if (type === 'after') {
+            container.classList.remove('insert-after');
+        }
+        this._guideInfo = null;
+    }
+
+    _removeInsertionGuide() {
+        this._cleanGuide();
     }
 
     setupConditionDrop() {
@@ -341,6 +425,7 @@ export class DragDropManager {
         this.dragSource = null;
         this.workspace.classList.remove('drag-over');
         this.trashZone.classList.remove('drag-over');
+        this._removeInsertionGuide();
         this.workspace.querySelectorAll('.block-children.drag-over').forEach(el => {
             el.classList.remove('drag-over');
         });

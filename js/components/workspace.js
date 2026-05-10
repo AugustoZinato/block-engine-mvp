@@ -514,31 +514,41 @@ export class WorkspaceManager {
         const ws = this.workspace;
         if (!errorMsg || !ws) return true;
 
-        const topBlocks = this.getBlocks();
         let hasError = false;
         let tip = '';
 
-        for (let i = 0; i < topBlocks.length; i++) {
-            const block = topBlocks[i];
-            const type = block.dataset.type;
-
-            if (type === 'entao') {
-                if (i === 0 || topBlocks[i - 1].dataset.type !== 'se') {
-                    hasError = true;
-                    tip = '"Então" deve vir logo após "Se"';
-                    break;
+        const checkEntaoInContainer = (container) => {
+            const children = Array.from(container.querySelectorAll(':scope > .block'));
+            for (let i = 0; i < children.length; i++) {
+                const block = children[i];
+                if (block.dataset.type === 'entao') {
+                    if (i === 0 || children[i - 1].dataset.type !== 'se') {
+                        hasError = true;
+                        tip = '"Então" deve vir logo após "Se"';
+                        return true;
+                    }
                 }
             }
+            return false;
+        };
 
-            if (['AND', 'OR', 'lt', 'gt', 'NOT', 'sensor'].includes(type)) {
-                hasError = true;
-                tip = 'Expressões/Condições só podem dentro de "Se" ou "Enquanto"';
-                break;
+        checkEntaoInContainer(this.workspace);
+
+        if (!hasError) {
+            const allChildrenContainers = this.workspace.querySelectorAll('.block-children');
+            for (const container of allChildrenContainers) {
+                if (checkEntaoInContainer(container)) break;
             }
         }
 
         if (!hasError) {
+            const topBlocks = this.getBlocks();
             for (const block of topBlocks) {
+                if (['AND', 'OR', 'lt', 'gt', 'NOT', 'sensor'].includes(block.dataset.type)) {
+                    hasError = true;
+                    tip = 'Expressões/Condições só podem dentro de "Se" ou "Enquanto"';
+                    break;
+                }
                 if (this.hasExprInChildren(block)) {
                     hasError = true;
                     tip = 'Expressões/Condições só podem dentro de "Se" ou "Enquanto"';

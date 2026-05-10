@@ -130,10 +130,13 @@ export class Runner {
 
     async executeWhile(command, signal, delay) {
         const children = command.children;
-        if (children.length === 0) return;
 
         while (this.evaluateCondition(command.condition)) {
             if (signal.aborted || !this.running || this.dead) break;
+            if (children.length === 0) {
+                await this.sleep(100);
+                continue;
+            }
             for (const child of children) {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
