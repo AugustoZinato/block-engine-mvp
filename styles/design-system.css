@@ -575,13 +575,23 @@ html.light .block {
 }
 
 html.light .block-action {
-    background: var(--color-bg-light);
-    border-color: var(--color-border-purple);
+    background: rgba(53, 37, 205, 0.6);
+    border-color: rgba(53, 37, 205, 0.2);
 }
 
 html.light .block-control {
-    background: rgba(255, 140, 0, 0.1);
-    border-color: rgba(255, 140, 0, 0.3);
+    background: rgba(255, 140, 0, 0.2);
+    border-color: rgba(255, 140, 0, 0.35);
+}
+
+html.light .block-expression {
+    background: rgba(147, 51, 234, 0.6);
+    border-color: rgba(147, 51, 234, 0.25);
+}
+
+html.light .block-sensor {
+    background: rgba(34, 197, 94, 0.6);
+    border-color: rgba(34, 197, 94, 0.25);
 }
 
 html.light .repeat-body .block-children > .block {
