@@ -701,9 +701,9 @@
     border: none;
     background: transparent;
     padding: 0;
-    margin: var(--spacing-xs) auto;
+    margin: var(--spacing-xs) 0; /* left-aligned */
     width: auto;
-    align-self: center;
+    align-self: flex-start; /* align left */
     max-width: 100%;
 }
 

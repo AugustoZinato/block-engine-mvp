@@ -382,26 +382,89 @@ Levels are procedurally generated with **per-session seeded RNG** (seed = levelN
 - **Estrelas**: Cálculo de estrelas (`levelDeaths`, `levelMovements`) também usa stats por nível, não cumulativos.
 
 #### 3. Backup criptografado para todas as chaves do localStorage
-- **`b64Encode()` / `b64Decode()`** (`storage.js`): Novas funções que usam `TextEncoder`/`TextDecoder` para codificação base64 segura para UTF-8 (substitui `btoa`/`atob` que falham em caracteres não-Latin1 como acentos portugueses).
-- **`secureSave()` e `secureLoad()`** (`storage.js`): Agora usam `b64Encode`/`b64Decode` — aceitam qualquer caractere Unicode sem lançar erro.
-- **`restoreFromMirror()`** (`storage.js`): Também atualizado para usar `b64Decode`.
-- **`backupSave(key, data)`** (`storage.js`): Usa `secureSave(key + '_backup', data)` — backup é blob assinado/criptografado, não JSON puro.
-- **`backupLoad(key)`** (`storage.js`): Lê o dado bruto ANTES de chamar `secureLoad`, porque `secureLoad` → `restoreFromMirror` pode deletar a chave via `localStorage.removeItem()` se o mirror não a tiver e o dado for inválido. Inclui compatibilidade retroativa: lê JSON puro antigo e re-salva como blob assinado.
-- **`backupDelete(key)`** (`storage.js`): Também limpa `_saveMirror` da chave de backup.
+- **`b64Encode()` / `b64Decode()`** (`storage.js`): Usam `TextEncoder`/`TextDecoder` para codificação base64 segura para UTF-8 (substitui `btoa`/`atob` que falham em caracteres não-Latin1).
+- **`backupSave(key, data)`** (`storage.js`): Salva blob assinado em `key + '_backup'` via `secureSave` — **nunca** JSON puro.
+- **`backupLoad(key)`** (`storage.js`): Parseia manualmente o blob assinado (`b64Decode` → `JSON.parse` → extrai `inner.d`), **sem** usar `secureLoad`, evitando verificações de versão/assinatura que poderiam rejeitar backups válidos. Inclui fallback para JSON puro legado (`_backup_plain`).
+- **`backupDelete(key)`** (`storage.js`): Remove `_backup` e `_backup_plain` (legado) do localStorage e mirror.
 
-Todas as 6 chaves `agentica_*` agora têm backup criptografado com fallback:
+Todas as 6 chaves `agentica_*` têm backup criptografado:
 
-| Chave principal | backupSave em | loadProgress/loadWorkspace/etc com fallback |
+| Chave principal | backupSave em | load* com fallback backupLoad |
 |---|---|---|
-| `agentica_progress` | ✅ `saveProgress()` | ✅ `loadProgress()` → `backupLoad` |
-| `agentica_workspace` | ✅ `saveWorkspace()` | ✅ `loadWorkspace()` → `backupLoad` |
-| `agentica_ranking` | ✅ `saveRanking()` + `addRankingEntry()` | ✅ `loadRanking()` + `addRankingEntry()` → `backupLoad` |
-| `agentica_stars` | ✅ `saveStars()` | ✅ `loadStars()` → `backupLoad` |
-| `agentica_continue` | ✅ `saveContinueState()` | ✅ `loadContinueState()` → `backupLoad` |
-| `agentica_star_ranking` | ✅ `savePlayerStarRecord()` | ✅ `loadStarRankingTable()` → `backupLoad` |
+| `agentica_progress` | `saveProgress()` | `loadProgress()` |
+| `agentica_workspace` | `saveWorkspace()` | `loadWorkspace()` |
+| `agentica_ranking` | `saveRanking()` / `addRankingEntry()` | `loadRanking()` / `addRankingEntry()` |
+| `agentica_stars` | `saveStars()` | `loadStars()` |
+| `agentica_continue` | `saveContinueState()` | `loadContinueState()` |
+| `agentica_star_ranking` | `savePlayerStarRecord()` | `loadStarRankingTable()` |
 
-- **`clearContinueState()`**: Também chama `backupDelete`.
-- **`clearAll()`**: Já chamava `backupDelete(k)` para cada chave.
+- **`clearContinueState()`** e **`clearAll()`**: Chamam `backupDelete()` para cada chave.
+
+## Storage Security Architecture
+
+### Blob Format (signed + encoded)
+Every `agentica_*` key stores data in a structured blob:
+
+```
+base64({ s: "<signature>", p: "<payload>" })
+```
+
+Where:
+- `payload` = `JSON.stringify({ v: <version>, d: <data> })`
+- `signature` = `hash(salt + payload)` — simple hash-based integrity check (not cryptographic)
+- `version` = schema version for forward compatibility (currently 1)
+- `data` = the actual application data
+
+### Functions
+
+#### Secure Layer (`secureSave` / `secureLoad` / `saveEncrypted` / `loadEncrypted`)
+- `secureSave(key, data)`: Encodes → signs → base64 → writes to `localStorage` + in-memory `_saveMirror`
+- `secureLoad(key)`: Reads blob → decodes → verifies signature → checks version → returns `data`
+  - If signature/version mismatch AND mirror exists → restores from mirror, logs tamper warning
+  - If signature/version mismatch AND no mirror → returns `null` (does NOT delete data)
+  - Mirror is empty after page refresh (in-memory only)
+- `Storage.saveEncrypted(key, data)`: Public wrapper for `secureSave` — use from `app.js` for any key that is NOT one of the 6 managed keys (e.g. `agentica_theme`, `agentica_chest_tip_shown`)
+- `Storage.loadEncrypted(key)`: Public wrapper for `secureLoad`
+
+#### Backup Layer (`backupSave` / `backupLoad`)
+- `backupSave(key, data)`: Calls `secureSave(key + '_backup', data)` — identical signed blob format
+- `backupLoad(key)`: Manual parsing bypassing `secureLoad` entirely:
+  1. Tries `key + '_backup'` (signed blob) — decodes `b64Decode` → `JSON.parse` → extracts `inner.d`
+  2. Falls back to `key + '_backup_plain'` (legacy plain JSON, deprecated — only exists from earlier versions) — removes the plain key after migration
+  3. On success, calls `secureSave(key, restoredData)` + `secureSave(key + '_backup', restoredData)` to restore both main and backup keys
+- `backupDelete(key)`: Removes `key + '_backup'` and `key + '_backup_plain'` from localStorage + mirror
+
+#### Integrity Monitor (`startIntegrityCheck`)
+- Periodic check (every 1.5s) comparing `_saveMirror` vs `localStorage`
+- **Currently disabled** (returns immediately) — was causing false positives when backup restoration modified keys between ticks
+
+#### One-Time Migration (`migrateLegacyPlainBackups`)
+- Runs at module load (`storage.js` line 206-224)
+- Scans `localStorage` for any keys ending with `_backup_plain`
+- Re-saves each as a signed blob via `secureSave(baseKey + '_backup', parsed)`, then removes the plain key
+- Ensures no legacy unencrypted data survives page refresh
+
+### Recovery Flow
+When any `load*` function is called (e.g., `loadProgress`, `loadStars`, `loadWorkspace`):
+
+```
+loadX() → secureLoad(key) → null (no data or mirror after refresh)
+       → backupLoad(key)
+         → 1. Try signed blob (key + '_backup')  ← manual parse, no version/sig check
+         → 2. Fallback: plain JSON (key + '_backup_plain')  ← legacy
+       → If success: secureSave restores main key + backup key
+       → Return data
+```
+
+This ensures data survives manual deletion of main keys in DevTools.
+
+### Key Characteristics
+- **No plain JSON is written** — `backupSave` only creates signed blobs
+- **Plain JSON on page load is migrated** — `migrateLegacyPlainBackups()` re-saves any leftover `_backup_plain` keys as signed blobs, then deletes them
+- **Plain JSON reading kept for backward compat** — old `_backup_plain` keys found mid-session are recovered and re-saved as signed blobs
+- **No false tamper warnings** — `secureLoad` returns `null` (instead of calling `restoreFromMirror`) when mirror is empty after refresh
+- **All E/S wrapped in try/catch** — no operation throws, even if localStorage is full, corrupted, or unavailable
+- **Backup keys are NOT in-memory mirrored** — only restored when a `load*` function is called
 
 ## Known Limitations
 

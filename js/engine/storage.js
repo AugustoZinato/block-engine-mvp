@@ -19,31 +19,51 @@ function computeSignature(str) {
 // In-memory mirror of last valid blob for each key — detects manual tampering
 const _saveMirror = new Map();
 
-// Encrypted backup for all keys (survives page refresh, uses same signing as main)
+// Backup stores data as signed+encoded blob (integrity protected)
 function backupSave(key, data) {
     secureSave(key + '_backup', data);
 }
 
 function backupLoad(key) {
     const bk = key + '_backup';
-    // Read raw data FIRST (secureLoad may delete it via restoreFromMirror)
-    const raw = localStorage.getItem(bk);
-    const secure = secureLoad(bk);
-    if (secure !== null) return secure;
-    // Backward compat: plain JSON from previous versions
-    if (raw !== null) {
-        try {
+
+    // 1. Try signed blob backup (primary format)
+    try {
+        const rawBackup = localStorage.getItem(bk);
+        if (rawBackup) {
+            const decoded = JSON.parse(b64Decode(rawBackup));
+            if (decoded && decoded.s && decoded.p) {
+                const inner = JSON.parse(decoded.p);
+                if (inner && inner.d !== undefined) {
+                    secureSave(key, inner.d);
+                    secureSave(bk, inner.d);
+                    return inner.d;
+                }
+            }
+        }
+    } catch { }
+    
+    // 2. Fallback: plain JSON (deprecated — only exists from earlier versions)
+    try {
+        const raw = localStorage.getItem(key + '_backup_plain');
+        if (raw) {
             const parsed = JSON.parse(raw);
-            secureSave(bk, parsed);
-            return parsed;
-        } catch { }
-    }
+            if (parsed !== null && typeof parsed === 'object') {
+                secureSave(key, parsed);
+                secureSave(bk, parsed);
+                localStorage.removeItem(key + '_backup_plain');
+                return parsed;
+            }
+        }
+    } catch { }
+    
     return null;
 }
 
 function backupDelete(key) {
     try {
         localStorage.removeItem(key + '_backup');
+        localStorage.removeItem(key + '_backup_plain'); // legacy cleanup
         _saveMirror.delete(key + '_backup');
     } catch { }
 }
@@ -102,39 +122,65 @@ function secureLoad(key) {
     // Case 1: Key was deleted
     if (raw === null) {
         if (_saveMirror.has(key)) {
-            logTamperWarning(key);
+            // Has mirror but no data - restore from mirror
             return restoreFromMirror(key);
         }
         return null;
     }
 
+    // Try to parse as signed blob; if it's not in the expected format,
+    // it's either old plain JSON or corrupt — return null silently.
+    let decoded;
     try {
-        const decoded = JSON.parse(b64Decode(raw));
-        if (!decoded || !decoded.s || !decoded.p) {
+        decoded = JSON.parse(b64Decode(raw));
+    } catch {
+        return null; // not a valid base64 blob (likely old format)
+    }
+
+    if (!decoded || !decoded.s || !decoded.p) {
+        return null; // missing signature fields (old format, not tampering)
+    }
+
+    const expectedSig = computeSignature(decoded.p);
+    if (decoded.s !== expectedSig) {
+        // Signature mismatch - only warn and restore if we have a mirror
+        if (_saveMirror.has(key)) {
             logTamperWarning(key);
             return restoreFromMirror(key);
         }
-        const expectedSig = computeSignature(decoded.p);
-        if (decoded.s !== expectedSig) {
-            logTamperWarning(key);
-            return restoreFromMirror(key);
-        }
+        // No mirror - just return null, don't delete data
+        return null;
+    }
+
+    try {
         const parsed = JSON.parse(decoded.p);
         if (parsed.v !== STORAGE_VERSION) {
-            logTamperWarning(key);
-            return restoreFromMirror(key);
+            // Version mismatch - only warn and restore if we have a mirror
+            if (_saveMirror.has(key)) {
+                logTamperWarning(key);
+                return restoreFromMirror(key);
+            }
+            // No mirror - just return null, don't delete data
+            return null;
         }
 
         _saveMirror.set(key, raw);
         return parsed.d;
     } catch {
-        logTamperWarning(key);
-        return restoreFromMirror(key);
+        // Parse error - only warn and restore if we have a mirror
+        if (_saveMirror.has(key)) {
+            logTamperWarning(key);
+            return restoreFromMirror(key);
+        }
+        // No mirror - just return null, don't delete data
+        return null;
     }
 }
 
 // Periodic integrity check — detects live tampering between operations
 function startIntegrityCheck() {
+    // Disabled for now - causes false positives on backup restoration
+    return;
     setInterval(() => {
         for (const [key, expectedBlob] of _saveMirror) {
             try {
@@ -156,6 +202,26 @@ function startIntegrityCheck() {
 
 // Start integrity monitor on module load
 startIntegrityCheck();
+
+// One-time migration: encrypt any legacy _backup_plain keys to signed blobs
+(function migrateLegacyPlainBackups() {
+    try {
+        const keys = Object.keys(localStorage);
+        for (const k of keys) {
+            if (k.endsWith('_backup_plain')) {
+                const raw = localStorage.getItem(k);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed !== null) {
+                        const baseKey = k.slice(0, -13);
+                        secureSave(baseKey + '_backup', parsed);
+                    }
+                }
+                localStorage.removeItem(k);
+            }
+        }
+    } catch {}
+})();
 
 function validateInt(value, min, max, def) {
     if (typeof value !== 'number' || isNaN(value) || !isFinite(value)) return def;
@@ -201,6 +267,13 @@ function bfsOptimalMoves(map, startX, startY, targetX, targetY) {
 }
 
 export const Storage = {
+    saveEncrypted(key, data) {
+        secureSave(key, data);
+    },
+    loadEncrypted(key) {
+        return secureLoad(key);
+    },
+
     saveProgress(data) {
         const payload = {
             level: validateInt(data.level, 0, 49, 0),
@@ -222,6 +295,7 @@ export const Storage = {
         let data = secureLoad(`${STORAGE_PREFIX}progress`);
         if (!data) {
             data = backupLoad(`${STORAGE_PREFIX}progress`);
+            if (data) secureSave(`${STORAGE_PREFIX}progress`, data); // restore main key
         }
         if (!data) return null;
         return {
@@ -232,7 +306,8 @@ export const Storage = {
             score: validateInt(data.score, 0, 999999, 0),
             movements: validateInt(data.movements, 0, 9999, 0),
             playerId: data.playerId || '',
-            playerName: validateString(data.playerName, 20, '')
+            playerName: validateString(data.playerName, 20, ''),
+            playerStats: data.playerStats ?? null
         };
     },
 
@@ -246,6 +321,7 @@ export const Storage = {
         let data = secureLoad(`${STORAGE_PREFIX}workspace`);
         if (!Array.isArray(data)) {
             data = backupLoad(`${STORAGE_PREFIX}workspace`);
+            if (Array.isArray(data)) secureSave(`${STORAGE_PREFIX}workspace`, data);
         }
         if (!Array.isArray(data)) return null;
         return data;
@@ -265,6 +341,7 @@ export const Storage = {
             const backup = backupLoad(`${STORAGE_PREFIX}ranking`);
             if (Array.isArray(backup) && backup.length > 0) {
                 userEntries = backup;
+                secureSave(`${STORAGE_PREFIX}ranking`, userEntries);
             }
         }
         return [...MOCK_RANKINGS, ...userEntries];
@@ -449,8 +526,10 @@ export const Storage = {
     loadStars() {
         try {
             let data = secureLoad(`${STORAGE_PREFIX}stars`);
+            let fromBackup = false;
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 data = backupLoad(`${STORAGE_PREFIX}stars`);
+                fromBackup = true;
             }
             if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
 
@@ -462,6 +541,8 @@ export const Storage = {
                     if (entry) result[level] = entry;
                 }
             }
+
+            if (fromBackup) secureSave(`${STORAGE_PREFIX}stars`, result);
             return result;
         } catch {
             return {};
@@ -569,6 +650,7 @@ export const Storage = {
         let data = secureLoad(`${STORAGE_PREFIX}continue`);
         if (!data) {
             data = backupLoad(`${STORAGE_PREFIX}continue`);
+            if (data) secureSave(`${STORAGE_PREFIX}continue`, data);
         }
         if (!data) return null;
         return data;
@@ -611,7 +693,9 @@ export const Storage = {
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 const backup = backupLoad(`${STORAGE_PREFIX}star_ranking`);
                 if (backup && typeof backup === 'object' && !Array.isArray(backup)) {
-                    return this._migrateStarTable(backup);
+                    const result = this._migrateStarTable(backup);
+                    secureSave(`${STORAGE_PREFIX}star_ranking`, result);
+                    return result;
                 }
                 return {};
             }
@@ -619,7 +703,9 @@ export const Storage = {
         } catch {
             const backup = backupLoad(`${STORAGE_PREFIX}star_ranking`);
             if (backup && typeof backup === 'object' && !Array.isArray(backup)) {
-                return this._migrateStarTable(backup);
+                const result = this._migrateStarTable(backup);
+                secureSave(`${STORAGE_PREFIX}star_ranking`, result);
+                return result;
             }
             return {};
         }

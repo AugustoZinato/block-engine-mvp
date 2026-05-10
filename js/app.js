@@ -1092,12 +1092,11 @@ class App {
     }
 
     showChestTip() {
-        const key = 'agentica_chest_tip_shown';
-        if (localStorage.getItem(key)) return;
+        if (Storage.loadEncrypted('agentica_chest_tip_shown')) return;
         const levelNum = this.currentLevel + 1;
         if (levelNum % 3 !== 1) return;
         if (getLevel(this.currentLevel)?.boss) return;
-        localStorage.setItem(key, '1');
+        Storage.saveEncrypted('agentica_chest_tip_shown', '1');
         const toast = document.createElement('div');
         toast.className = 'chest-tip';
         toast.textContent = '🧰 Baú! Aproxime-se para abrir e ganhar itens!';
@@ -1114,7 +1113,7 @@ class App {
         const homeBtn = document.getElementById('themeToggleHome');
         const gameBtn = document.getElementById('themeToggleGame');
 
-        const saved = localStorage.getItem('agentica_theme');
+        const saved = Storage.loadEncrypted('agentica_theme');
         if (saved === 'light') {
             html.classList.add('light');
             this.updateThemeIcons(true);
@@ -1122,7 +1121,7 @@ class App {
 
         const toggle = (isLight) => {
             html.classList.toggle('light', isLight);
-            localStorage.setItem('agentica_theme', isLight ? 'light' : 'dark');
+            Storage.saveEncrypted('agentica_theme', isLight ? 'light' : 'dark');
             this.updateThemeIcons(isLight);
         };
 
