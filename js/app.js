@@ -284,7 +284,12 @@ class App {
         document.getElementById('btnPauseDesktop').addEventListener('click', () => this.togglePause());
         
         // Clear buttons
-        document.getElementById('btnClear').addEventListener('click', () => this.workspaceManager.clear());
+        document.getElementById('btnClear').addEventListener('click', () => {
+            this.runner.stop();
+            this.stage.stopAI();
+            this.workspaceManager.clear();
+            this.setButtonsEnabled(false);
+        });
         
         // Reset buttons
         document.getElementById('btnResetLevel').addEventListener('click', () => this.loadLevel(this.currentLevel));
