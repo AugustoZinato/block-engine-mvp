@@ -108,7 +108,6 @@
             </div>
             <div class="header-controls lg:flex">
                 <button id="btnPlay" class="btn btn-play" title="Executar Código">▶ Executar</button>
-                <button id="btnPause" class="btn btn-pause" title="Pausar Execução" disabled>⏸ Pausar</button>
                 <button id="btnClear" class="btn btn-clear" title="Limpar Workspace">🗑 Limpar</button>
                 <button id="btnHelp" class="btn btn-help" title="Ajuda">
                     <span class="material-symbols-outlined">help</span>
@@ -338,10 +337,6 @@
                 <button class="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg active:scale-95" id="btnResetDesktop">
                     <span class="material-symbols-outlined">restart_alt</span>
                     REINICIAR
-                </button>
-                <button class="flex items-center gap-2 bg-yellow-500 hover:bg-yellow-600 text-black px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg active:scale-95" id="btnPauseDesktop">
-                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">pause</span>
-                    PAUSAR
                 </button>
                 <button class="flex items-center gap-2 bg-green-500 hover:bg-green-600 text-black px-10 py-3 rounded-xl font-black transition-all shadow-[0_0_15px_rgba(34,197,94,0.4)] active:scale-95" id="btnRunDesktop">
                     <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
@@ -605,6 +600,45 @@
                     </div>
                 </div>
 
+                <!-- Accordion: Execution Rules -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpExecution">
+                        <span class="accordion-icon material-symbols-outlined">play_arrow</span>
+                        <span>Regras de Execução</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpExecution">
+                        <p><strong>Cada fase deve ser concluída em uma única execução!</strong></p>
+                        <ul>
+                            <li>▶️ Monte seus blocos e clique em <strong>Executar</strong> — todos os blocos rodam em sequência.</li>
+                            <li>❌ Se os blocos terminarem e o herói <strong>não estiver na porta</strong>: o herói sofre <strong>1 de dano</strong> (como se fosse atingido por um inimigo) e a fase é reiniciada (moedas, chaves e inimigos voltam ao normal). Reorganize os blocos e tente novamente!</li>
+                            <li>✅ Se o herói <strong>alcançar a porta</strong> durante a execução, a fase é concluída. Blocos que ainda faltavam executar custam <strong>-10 pts cada</strong> (mínimo 0 pts).</li>
+                            <li>💀 Se o herói <strong>morrer</strong> durante a execução (buraco, inimigo, boss), a execução para e você perde a fase.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Accordion: Special Rules -->
+                <div class="accordion-item">
+                    <button class="accordion-header" data-target="helpRules">
+                        <span class="accordion-icon material-symbols-outlined">auto_awesome</span>
+                        <span>Regras Especiais</span>
+                        <span class="accordion-arrow material-symbols-outlined">expand_more</span>
+                    </button>
+                    <div class="accordion-body" id="helpRules">
+                        <p>A partir da Fase 3, cada fase pode ter uma <strong>Regra Especial aleatória</strong> (ou nenhuma). A regra atual é exibida no topo da tela do jogo.</p>
+                        <ul>
+                            <li>📋 <strong>Programação Econômica</strong> — Limite máximo de <strong>10 blocos</strong> no workspace. Use repetições e condições em vez de blocos individuais.</li>
+                            <li>🔄 <strong>Mundo Invertido</strong> — <strong>Cima vira Baixo</strong>, <strong>Esquerda vira Direita</strong>. Condições booleanas (Inimigo, Sendo Atacado, etc.) retornam o <strong>oposto</strong>. O grid fica visualmente invertido.</li>
+                            <li>🐉 <strong>Vidro de Dragão</strong> — Ataque <strong>dobrado</strong>, mas <strong>HP máximo = 1</strong>. Use Defender e sensores de inimigo para sobreviver.</li>
+                            <li>🧛 <strong>Maldição do Vampiro</strong> — Perde <strong>1 HP a cada 8 movimentos</strong>. Derrotar inimigos recupera <strong>todo o HP</strong>. Poções também curam.</li>
+                            <li>👑 <strong>Ganância do Rei</strong> — A porta <strong>só destranca</strong> se <strong>todas as moedas</strong> da fase forem coletadas.</li>
+                            <li>🕊️ <strong>Pacifista de Ferro</strong> — A fase <strong>falha</strong> se usar o bloco <strong>Atacar</strong> ou se qualquer <strong>inimigo morrer</strong>. Use Defender para passar.</li>
+                            <li>🧊 <strong>Piso de Gelo</strong> — Cada comando <strong>Mover</strong> desliza o herói <strong>2 casas</strong> em vez de 1. Se bater numa parede, para na célula anterior.</li>
+                        </ul>
+                    </div>
+                </div>
+
                 <!-- Accordion: Stars & Scoring -->
                 <div class="accordion-item">
                     <button class="accordion-header" data-target="helpStars">
@@ -622,7 +656,7 @@
                         <p>Pontuação:</p>
                         <ul>
                             <li>Moeda: +100 pts | Chave: +200 pts | Fase completa: +500 pts</li>
-                            <li>Boss derrotado: +1000 pts | Morte: -50 pts</li>
+                            <li>Boss derrotado: +1000 pts | Morte: -50 pts | Bloco extra: -10 pts</li>
                         </ul>
                         <p>Ranking global e por fase disponível no menu <strong>RANKINGS</strong>.</p>
                     </div>

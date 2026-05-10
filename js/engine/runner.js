@@ -4,15 +4,18 @@ export class Runner {
         this.soundManager = soundManager;
         this.playerStats = null;
         this.running = false;
-        this.paused = false;
         this.dead = false;
         this.currentBlockIndex = -1;
         this.abortController = null;
+        this.doorReachedIndex = -1;
         this.onComplete = null;
         this.onError = null;
         this.onBlockExecute = null;
         this.onUsePotion = null;
         this.onUseShield = null;
+        this.currentRule = null;
+        this.onVampireTick = null;
+        this.onPacifistAttack = null;
     }
 
     setCallbacks({ onComplete, onError, onBlockExecute }) {
@@ -25,8 +28,9 @@ export class Runner {
         if (this.running || this.dead) return;
 
         this.running = true;
-        this.paused = false;
         this.dead = false;
+        this.doorReachedIndex = -1;
+        this._vampireMoveCount = 0;
         this.abortController = new AbortController();
         const { signal } = this.abortController;
 
@@ -42,8 +46,11 @@ export class Runner {
 
                 await this.executeCommand(commands[i], signal);
 
-                if (this.paused) {
-                    await this.waitForResume();
+                if (this.stage.didReachDoor && this.stage.didReachDoor()) {
+                    if (this.doorReachedIndex === -1) {
+                        this.doorReachedIndex = i;
+                    }
+                    break;
                 }
 
                 if (this.dead) break;
@@ -76,12 +83,32 @@ export class Runner {
             case 'moveRight':
                 if (this.dead) return;
                 const dirMap = { moveUp: 'up', moveDown: 'down', moveLeft: 'left', moveRight: 'right' };
-                await this.stage.movePlayer(dirMap[command.type]);
+                let dir = dirMap[command.type];
+                if (this.currentRule === 'mirror') {
+                    const invert = { up: 'down', down: 'up', left: 'right', right: 'left' };
+                    dir = invert[dir] || dir;
+                }
+                await this.stage.movePlayer(dir);
                 if (this.dead) return;
+                if (this.currentRule === 'ice_floor' && !this.stage.didReachDoor()) {
+                    await this.stage.movePlayer(dir);
+                    if (this.dead) return;
+                }
+                if (this.currentRule === 'vampire') {
+                    this._vampireMoveCount++;
+                    if (this._vampireMoveCount % 8 === 0) {
+                        if (this.onVampireTick) this.onVampireTick();
+                        if (this.dead) return;
+                    }
+                }
                 await this.sleep(delay);
                 break;
             case 'attack':
                 if (this.dead) return;
+                if (this.currentRule === 'pacifist') {
+                    if (this.onPacifistAttack) this.onPacifistAttack();
+                    return;
+                }
                 await this.stage.attack();
                 if (this.dead) return;
                 await this.sleep(delay);
@@ -122,7 +149,6 @@ export class Runner {
             for (const child of children) {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
-                if (this.paused) await this.waitForResume();
                 if (this.dead) break;
             }
         }
@@ -140,7 +166,6 @@ export class Runner {
             for (const child of children) {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
-                if (this.paused) await this.waitForResume();
                 if (this.dead) break;
             }
         }
@@ -156,7 +181,6 @@ export class Runner {
         for (const child of branch) {
             if (signal.aborted || !this.running || this.dead) break;
             await this.executeCommand(child, signal);
-            if (this.paused) await this.waitForResume();
             if (this.dead) break;
         }
     }
@@ -198,57 +222,40 @@ export class Runner {
         const stage = this.stage;
         if (!ps || !stage) return false;
 
+        let result;
         switch (sensor) {
             case 'sendo_atacado':
-                return stage.isPlayerUnderAttack();
-
+                result = stage.isPlayerUnderAttack();
+                break;
             case 'tem_escudo':
-                return ps.shield;
-
+                result = ps.shield;
+                break;
             case 'tem_pocao':
-                return ps.inventory.potions;
-
+                result = ps.inventory.potions;
+                break;
             case 'espinhos_em_pe':
-                return stage.isSpikeAdjacent(dir);
-
+                result = stage.isSpikeAdjacent(dir);
+                break;
             case 'inimigo':
-                return stage.isEnemyAdjacent(dir);
-
+                result = stage.isEnemyAdjacent(dir);
+                break;
             case 'vida_cheia':
-                return ps.hp >= ps.maxHp;
-
+                result = ps.hp >= ps.maxHp;
+                break;
             case 'vida_heroi_valor':
                 return ps.hp;
-
-
-
             default:
                 return false;
         }
-    }
 
-    waitForResume() {
-        return new Promise(resolve => {
-            const checkInterval = setInterval(() => {
-                if (!this.paused || !this.running) {
-                    clearInterval(checkInterval);
-                    resolve();
-                }
-            }, 100);
-        });
-    }
-
-    pause() {
-        this.paused = true;
-    }
-
-    resume() {
-        this.paused = false;
+        if (this.currentRule === 'mirror' && typeof result === 'boolean') {
+            result = !result;
+        }
+        return result;
     }
 
     stop() {
         this.running = false;
-        this.paused = false;
         this.dead = false;
         if (this.abortController) {
             this.abortController.abort();
@@ -258,7 +265,6 @@ export class Runner {
     kill() {
         this.dead = true;
         this.running = false;
-        this.paused = false;
         if (this.abortController) {
             this.abortController.abort();
         }
@@ -273,10 +279,6 @@ export class Runner {
 
     get isRunning() {
         return this.running;
-    }
-
-    get isPaused() {
-        return this.paused;
     }
 
     get currentBlock() {

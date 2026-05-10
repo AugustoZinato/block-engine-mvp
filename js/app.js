@@ -9,6 +9,7 @@ import { generateLevel } from './engine/levelGenerator.js';
 import { PlayerStats } from './actors/player.js';
 import { ModalManager } from './ui/modals.js';
 import { Dashboard } from './ui/dashboard.js';
+import { pickRuleForLevel, getRuleDef, RULE_DEFS } from './engine/rules.js';
 
 const MAX_LEVELS = 50;
 const BG_TRACKS = [
@@ -114,6 +115,10 @@ class App {
         this.playerStats = new PlayerStats();
         this.modalManager = new ModalManager(this);
         this.dashboard = new Dashboard();
+        this.currentRule = null;
+        this._gcBaseHp = null;
+        this._gcBaseMaxHp = null;
+        this._pacifistViolation = false;
         this.init();
     }
 
@@ -222,9 +227,6 @@ class App {
                 SoundManager.playVictory();
                 this.updateUI();
             },
-            onLevelComplete: () => {
-                this.handleVictory();
-            },
             onPlayerTakeDamage: (amount, source) => {
                 if (source === 'troll' || source === 'boss') {
                     SoundManager.playPunch();
@@ -234,13 +236,23 @@ class App {
                 this.handleEnemyDamage(amount, source);
             },
             onEnemyDefeated: (type) => {
-                const names = { bat: 'Morcego', skeleton: 'Esqueleto', troll: 'Troll de Pedra' };
+                if (this.currentRule === 'pacifist') {
+                    this._pacifistViolation = true;
+                    this.handleDefeat('Você violou o Pacifista de Ferro! Um inimigo foi derrotado.');
+                    return;
+                }
+                if (this.currentRule === 'vampire') {
+                    this.playerStats.hp = this.playerStats.maxHp;
+                    this.dashboard.update(this.playerStats);
+                }
                 const points = { bat: 50, skeleton: 100, troll: 150 };
                 this.stats.score += points[type] || 50;
                 this.updateUI();
             },
             onGetPlayerAttack: () => {
-                return this.playerStats.attack || 1;
+                let atk = this.playerStats.attack || 1;
+                if (this.currentRule === 'glass_cannon') atk *= 2;
+                return atk;
             }
         });
     }
@@ -249,6 +261,16 @@ class App {
         this.runner.setCallbacks({
             onComplete: () => {
                 this.setButtonsEnabled(false);
+                if (this._pacifistViolation) {
+                    return;
+                }
+                if (this.stage.didReachDoor && this.stage.didReachDoor()) {
+                    const extraBlocks = Math.max(0, (this._currentCommandCount || 0) - ((this.runner.doorReachedIndex || 0) + 1));
+                    this.stats.score = Math.max(0, this.stats.score - extraBlocks * 10);
+                    this.handleVictory();
+                } else {
+                    this.handleLevelFailed();
+                }
             },
             onError: (error) => {
                 this.setButtonsEnabled(false);
@@ -271,6 +293,19 @@ class App {
                 this.saveProgress();
             }
         };
+        this.runner.onVampireTick = () => {
+            this.playerStats.takeDamage(1);
+            this.dashboard.update(this.playerStats);
+            this.dashboard.damageFlash();
+            this.saveProgress();
+            if (this.playerStats.hp <= 0) {
+                this.handleDefeat('Você sucumbiu à Maldição do Vampiro!');
+            }
+        };
+        this.runner.onPacifistAttack = () => {
+            this._pacifistViolation = true;
+            this.handleDefeat('Você violou o Pacifista de Ferro! O bloco Atacar não pode ser usado.');
+        };
     }
 
     setupEventListeners() {
@@ -279,12 +314,14 @@ class App {
         document.getElementById('btnPlayMobile').addEventListener('click', () => this.runCode());
         document.getElementById('btnRunDesktop').addEventListener('click', () => this.runCode());
         
-        // Pause buttons
-        document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
-        document.getElementById('btnPauseDesktop').addEventListener('click', () => this.togglePause());
-        
-        // Clear buttons
+        // Clear button
         document.getElementById('btnClear').addEventListener('click', () => {
+            if (this.runner.isRunning) {
+                const btn = document.getElementById('btnClear');
+                btn.classList.add('shake');
+                setTimeout(() => btn.classList.remove('shake'), 500);
+                return;
+            }
             this.runner.stop();
             this.stage.stopAI();
             this.workspaceManager.clear();
@@ -486,6 +523,8 @@ class App {
                 score: this.validateStat(s.score, 0, 999999),
                 movements: this.validateStat(s.movements, 0, 9999)
             };
+            this.applyLevelRule(this.currentLevel);
+            this.stage.currentRule = this.currentRule;
             this.stage.restoreState(continueState.stage);
             this.stage.startAI();
             this.workspaceManager.restoreFromStorage();
@@ -579,6 +618,11 @@ class App {
 
     saveProgress() {
         this.playerName = (typeof this.playerName === 'string') ? this.playerName.trim().slice(0, 20) : '';
+        let stats = this.playerStats.toJSON();
+        if (this.currentRule === 'glass_cannon' && this._gcBaseMaxHp !== null) {
+            stats.maxHp = this._gcBaseMaxHp;
+            stats.hp = Math.min(stats.hp, this._gcBaseMaxHp);
+        }
         Storage.saveProgress({
             level: this.validateStat(this.currentLevel, 0, 49),
             coins: this.validateStat(this.stats.coins, 0, 100),
@@ -588,7 +632,7 @@ class App {
             movements: this.validateStat(this.stats.movements, 0, 9999),
             playerId: this.playerId,
             playerName: this.playerName,
-            playerStats: this.playerStats.toJSON()
+            playerStats: stats
         });
     }
 
@@ -605,6 +649,16 @@ class App {
             deaths: this.stats.deaths,
             movements: this.stats.movements
         };
+
+        this._pacifistViolation = false;
+
+        if (this.currentRule === 'glass_cannon' && this._gcBaseMaxHp !== null) {
+            this.playerStats.maxHp = this._gcBaseMaxHp;
+            this.playerStats.hp = this._gcBaseHp;
+        }
+        this._gcBaseHp = null;
+        this._gcBaseMaxHp = null;
+        this.currentRule = null;
 
         const levelData = getLevel(index);
         const levelCopy = {
@@ -626,6 +680,11 @@ class App {
         }
 
         this.stage.shieldBlockNextHit = false;
+
+        this.applyLevelRule(index);
+        this.stage.currentRule = this.currentRule;
+        this.runner.currentRule = this.currentRule;
+
         this.stage.loadLevel(levelCopy, this.currentLevel);
         this.stage.startAI();
         this.updateUI();
@@ -633,6 +692,26 @@ class App {
         this.dashboard.update(this.playerStats);
         this.showChestTip();
         this.saveProgress();
+    }
+
+    applyLevelRule(index) {
+        this.currentRule = pickRuleForLevel(index, sessionSeed);
+
+        const gridEl = document.getElementById('grid');
+        if (this.currentRule === 'mirror') {
+            gridEl.style.filter = 'invert(1) hue-rotate(180deg)';
+        } else {
+            gridEl.style.filter = '';
+        }
+
+        this.runner.currentRule = this.currentRule;
+
+        if (this.currentRule === 'glass_cannon') {
+            this._gcBaseMaxHp = this.playerStats.maxHp;
+            this._gcBaseHp = this.playerStats.hp;
+            this.playerStats.maxHp = 1;
+            this.playerStats.hp = Math.min(this.playerStats.hp, 1);
+        }
     }
 
     countMovements(commands) {
@@ -651,10 +730,21 @@ class App {
         if (this.runner.isRunning) return;
 
         this.runner.stop();
-        this.stage.resumeAI();
+        this.stage.startAI();
         this.stage.shieldBlockNextHit = false;
 
         SoundManager.init();
+
+        if (this.currentRule === 'economic') {
+            const blockCount = this.workspaceManager.getBlockCount();
+            const maxBlocks = getRuleDef('economic').maxBlocks;
+            if (blockCount > maxBlocks) {
+                this.showMessage('Limite de blocos!', `Regra "Programação Econômica": máximo ${maxBlocks} blocos permitidos. Use ${maxBlocks} ou menos.`);
+                this._modalAction = () => this.hideModal();
+                this._modalSecondaryAction = null;
+                return;
+            }
+        }
 
         if (!this.workspaceManager.validateSyntax()) {
             this.showMessage('Erro de sintaxe!', 'Corrija os blocos antes de executar: "Então" deve estar dentro de um bloco "Se".');
@@ -664,6 +754,7 @@ class App {
         }
 
         const commands = this.parser.parse(document.getElementById('workspace'));
+        this._currentCommandCount = commands.length;
         this.currentRunMovements = this.countMovements(commands);
 
         if (commands.length === 0) {
@@ -673,24 +764,9 @@ class App {
             return;
         }
 
+        this.runner.currentRule = this.currentRule;
         this.setButtonsEnabled(true);
-        document.getElementById('btnPause').disabled = false;
-
         await this.runner.run(commands);
-    }
-
-    togglePause() {
-        if (!this.runner.isRunning) return;
-
-        if (this.runner.isPaused) {
-            this.runner.resume();
-            this.stage.resumeAI();
-            document.getElementById('btnPause').textContent = '⏸ Pausar';
-        } else {
-            this.runner.pause();
-            this.stage.pauseAI();
-            document.getElementById('btnPause').textContent = '▶ Retomar';
-        }
     }
 
     highlightBlock(index) {
@@ -775,6 +851,13 @@ class App {
             this._modalSecondaryAction = null;
         }
 
+        // Restore original stats if leaving Glass Cannon
+        if (this.currentRule === 'glass_cannon' && this._gcBaseMaxHp !== null) {
+            this.playerStats.maxHp = this._gcBaseMaxHp;
+            this.playerStats.hp = this._gcBaseHp;
+            this.dashboard.update(this.playerStats);
+        }
+
         // Animate stars in modal and show record badge
         document.getElementById('modalStars').classList.remove('hidden');
         setTimeout(() => this.animateModalStars(earnedStars, starResult?.isRecord), 300);
@@ -782,6 +865,32 @@ class App {
         this.saveProgress();
         this.displayRankings();
         this.updateStarsUI();
+    }
+
+    handleLevelFailed() {
+        this.stage.stopAI();
+        this.stage.resetDoorFlag();
+        this.playerStats.takeDamage(1);
+        this.dashboard.update(this.playerStats);
+        this.dashboard.damageFlash();
+        this.setButtonsEnabled(false);
+        this.saveProgress();
+
+        if (this.playerStats.hp <= 0) {
+            this.handleDefeat('Você não conseguiu concluir a fase a tempo!');
+            return;
+        }
+
+        this.showMessage(
+            '❌ Fase não concluída!',
+            'Você não chegou à porta. Reorganize seus blocos e tente novamente!',
+            'OK'
+        );
+        this._modalAction = () => {
+            this.hideModal();
+            this.loadLevel(this.currentLevel);
+        };
+        this._modalSecondaryAction = null;
     }
 
     animateModalStars(earnedStars, isRecord) {
@@ -849,7 +958,9 @@ class App {
         this.stage.stopAI();
         this.runner.kill();
         Storage.clearContinueState();
-        
+        Storage.clearAll();
+        this.workspaceManager.clear();
+
         SoundManager.playError();
         this.stats.deaths = Math.min(9999, this.stats.deaths + 1);
         this.stats.score = Math.max(0, Math.min(999999, this.stats.score - 50));
@@ -859,20 +970,21 @@ class App {
 
         this.showMessage(
             '💀 Derrota!',
-            `${message} Tentativas falhas: ${this.stats.deaths}`,
-            'Tentar Novamente'
+            `${message} Todo o progresso foi perdido. Inicie um novo jogo.`,
+            'Menu Principal'
         );
 
         this._modalAction = () => {
             this.hideModal();
             this.pauseBgMusic();
+            this.currentLevel = 0;
+            this.playerName = '';
+            this.playerId = '';
+            this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
             this.showView('menu');
         };
 
         this._modalSecondaryAction = null;
-
-        this.saveProgress();
-        this.displayRankings();
     }
 
     handleModalPrimary() {
@@ -911,14 +1023,17 @@ class App {
         document.getElementById('btnPlay').disabled = enabled;
         document.getElementById('btnPlayMobile').disabled = enabled;
         document.getElementById('btnRunDesktop').disabled = enabled;
-        document.getElementById('btnPause').disabled = !enabled;
-        document.getElementById('btnPauseDesktop').disabled = !enabled;
     }
 
     updateUI() {
         const levelNum = this.currentLevel + 1;
         document.getElementById('levelBadge').textContent = `Fase ${levelNum}`;
-        document.getElementById('stageLevelTitle').textContent = `Level ${levelNum}: ${getLevel(this.currentLevel).name}`;
+        const ruleDef = getRuleDef(this.currentRule);
+        const ruleDisplay = ruleDef ? `${ruleDef.icon} ${ruleDef.name}` : 'Fase sem regras especiais';
+        const ruleTitle = ruleDef ? ruleDef.hover : '';
+        const titleEl = document.getElementById('stageLevelTitle');
+        titleEl.textContent = `Fase ${levelNum}: ${ruleDisplay}`;
+        titleEl.title = ruleTitle;
         
         // Update objective info
         const levelData = getLevel(this.currentLevel);

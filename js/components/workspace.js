@@ -583,26 +583,34 @@ export class WorkspaceManager {
                 }
 
                 if (['lt', 'gt'].includes(type)) {
-                    const exprSlots = block.querySelectorAll('.expr-slot');
+                    const exprSlots = block.querySelectorAll(':scope > .expr-slot');
                     const child = exprSlots[0]?.querySelector(':scope > .block');
-                    if (child) {
-                        if (['AND', 'OR', 'NOT'].includes(child.dataset.type)) {
-                            hasError = true;
-                            tip = 'Comparação (< >) não aceita E/OU/NEGAR';
-                            break;
-                        }
-                        if (child.dataset.type === 'sensor' && !['vida_heroi_valor', 'tem_escudo', 'tem_pocao'].includes(child.dataset.sensor)) {
-                            hasError = true;
-                            tip = 'Comparação (< >) só aceita: Vida Herói, Tem Escudo ou Tem Poção';
-                            break;
-                        }
+                    if (!child) {
+                        hasError = true;
+                        tip = 'Comparação (< >) precisa de um sensor à esquerda';
+                        break;
+                    }
+                    if (['AND', 'OR', 'NOT'].includes(child.dataset.type)) {
+                        hasError = true;
+                        tip = 'Comparação (< >) não aceita E/OU/NEGAR';
+                        break;
+                    }
+                    if (child.dataset.type === 'sensor' && !['vida_heroi_valor', 'tem_escudo', 'tem_pocao'].includes(child.dataset.sensor)) {
+                        hasError = true;
+                        tip = 'Comparação (< >) só aceita: Vida Herói, Tem Escudo ou Tem Poção';
+                        break;
                     }
                 }
 
                 if (['AND', 'OR', 'NOT'].includes(type)) {
-                    const exprSlots = block.querySelectorAll('.expr-slot');
+                    const exprSlots = block.querySelectorAll(':scope > .expr-slot');
                     for (const slot of exprSlots) {
                         const child = slot.querySelector(':scope > .block');
+                        if (!child) {
+                            hasError = true;
+                            tip = type === 'NOT' ? 'NEGAR precisa de um bloco interno' : 'Expressão lógica precisa de blocos nos dois lados';
+                            break;
+                        }
                         if (child?.dataset.type === 'sensor' && child.dataset.sensor === 'vida_heroi_valor') {
                             hasError = true;
                             tip = 'Expressão lógica (E/OU/NEGAR) não aceita "Vida Herói"';
@@ -646,7 +654,7 @@ export class WorkspaceManager {
         const type = block.dataset.type;
 
         if (['AND', 'OR', 'NOT'].includes(type)) {
-            const exprSlots = block.querySelectorAll('.expr-slot');
+            const exprSlots = block.querySelectorAll(':scope > .expr-slot');
             for (const slot of exprSlots) {
                 const child = slot.querySelector(':scope > .block');
                 if (child) {
@@ -657,7 +665,7 @@ export class WorkspaceManager {
         }
 
         if (['lt', 'gt'].includes(type)) {
-            const exprSlots = block.querySelectorAll('.expr-slot');
+            const exprSlots = block.querySelectorAll(':scope > .expr-slot');
             const child = exprSlots[0]?.querySelector(':scope > .block');
             if (child) {
                 const result = this.checkDepth(child, depth + 1);

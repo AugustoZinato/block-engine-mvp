@@ -1,7 +1,7 @@
 # Contexto do Projeto - Block Engine MVP
 
 ## Data da Sessão
-10/05/2026
+10/05/2026 (continuação)
 
 ## Visão Geral
 MVP de um ambiente de programação visual (estilo Blockly simplificado) com mecânicas de jogo e gamificação. O jogador programa ações usando blocos de comandos para guiar um personagem através de fases/labirintos.
@@ -56,6 +56,9 @@ MVP de um ambiente de programação visual (estilo Blockly simplificado) com mec
 - ✅ Backup criptografado com fallback para todas as 6 chaves do localStorage
 - ✅ Anti-tampering com mirror em memória e verificação periódica (1.5s)
 - ✅ Codificação base64 UTF-8 segura (TextEncoder/TextDecoder) em vez de btoa/atob
+- ✅ Regra Piso de Gelo (cada movimento desliza 2 casas)
+- ✅ Bug da Ganância do Rei: coleta de moedas pós-chave destranca porta
+- ✅ Bug do Vidro de Dragão: HP restaurado ao valor pré-fase ao sair
 
 ### Blocos Disponíveis
 | Tipo | Label | Ícone | Categoria |
@@ -137,44 +140,66 @@ block-engine-mvp/
 - Tooltip com condições ao passar o mouse
 - Badge "Novo Recorde!" quando supera melhor resultado anterior
 
-## Problemas Resolvidos Nesta Sessão (10/05/2026)
+## Problemas Resolvidos Nesta Sessão (10/05/2026 — continuação)
 
-### 1. Rejeição de AND/OR/NOT em `<`/`>`
+### 1. Greed door bug (chave antes das moedas)
+- **Arquivo**: `js/components/Stage.js`
+- **Problema**: Regra "Ganância do Rei": porta só destranca se TODAS as moedas forem coletadas. Se o jogador pegava a chave primeiro (moedas insuficientes), a chave era consumida (`map = 'path'`) e não havia como destrancar a porta depois, mesmo coletando o resto.
+- **Solução**: Adicionada flag `_keyCollected`. Ao coletar moedas com regra `greed`, se `_keyCollected` e `coinsCollected >= _totalCoins`, `unlockDoor()` é chamado.
+
+### 2. Vidro de Dragão — HP não restaurado ao sair da fase
+- **Arquivo**: `js/app.js`
+- **Problema**: `saveProgress()` e `loadLevel()` usavam `Math.min(hp, _gcBaseMaxHp)` ao restaurar HP, o que mantinha HP = 1 (capado pela GC) em vez de restaurar o HP original (`_gcBaseHp`).
+- **Solução**: 
+  - `handleVictory()`: restaura `playerStats.hp = _gcBaseHp` antes de `saveProgress()`
+  - `loadLevel()`: usa `this.playerStats.hp = this._gcBaseHp` em vez de `Math.min(hp, _gcBaseMaxHp)`
+  - `saveProgress()` mantido original para persistir corretamente durante a fase GC
+
+### 3. Nova Regra: Piso de Gelo
+- **Arquivo**: `js/engine/rules.js`, `js/engine/runner.js`
+- **Regra**: Cada comando Mover desliza o herói 2 células. Se bater numa parede/borda, para na célula anterior.
+- **Implementação**: Em `runner.js`, após o primeiro `movePlayer()`, se `currentRule === 'ice_floor'` e `!didReachDoor()`, chama `movePlayer()` novamente no mesmo sentido.
+
+### 4. Verificação de flechas de esqueleto pós-morte
+- **Arquivo**: `js/components/Stage.js`
+- **Análise**: `updateSkeletons()` já verifica `!skelly.alive` (linha 771) antes de criar novos projéteis. Esqueletos mortos não disparam. Flechas em voo persistem (comportamento esperado). Nenhuma correção necessária.
+
+### 5. Rejeição de AND/OR/NOT em `<`/`>`
 - **Arquivo**: `js/components/dragDrop.js`
 - **Problema**: Blocos `E`, `OU` e `NEGAR` podiam ser arrastados para o slot esquerdo de `<`/`>`, mas a comparação numérica não aceita operadores lógicos.
 - **Solução**: Adicionado `'AND', 'OR'` à lista de rejeição no `lt`/`gt` handler (linha 146). Também adicionada validação de sintaxe correspondente em `workspace.js`.
 
-### 2. Condição não sobrescreve mais ao dropar sobre bloco existente
+### 6. Condição não sobrescreve mais ao dropar sobre bloco existente
 - **Arquivo**: `js/components/dragDrop.js`
 - **Problema**: Arrastar um sensor (ex: `tem_escudo`) sobre um `NEGAR` dentro do slot de condição substituía o `NEGAR` pelo sensor, porque o drop caía no `condition-slot` (que faz `innerHTML = ''`).
 - **Solução**: Adicionado `hasChild` guard no condition-slot handler — se já houver um bloco, o drop é rejeitado.
 
-### 3. Drop no slot mais interno
+### 7. Drop no slot mais interno
 - **Arquivo**: `js/components/dragDrop.js`
 - **Problema**: `e.target.closest('.expr-slot')` encontrava o slot *mais externo* (ex: slot direito do `E`) em vez do slot *mais interno* (ex: slot do `NEGAR`), pois o `NEGAR` está dentro do `E`.
 - **Solução**: 
   - Se `closest()` achar um slot não-vazio, ignora e usa fallback por bounding rect.
   - O fallback agora seleciona o slot de **menor área** (o mais profundamente aninhado), tanto no `drop` quanto no `dragover`.
 
-### 4. Placeholder visual em expr-slots vazios
+### 8. Placeholder visual em expr-slots vazios
 - **Arquivo**: `styles/blocks.css`
 - **Problema**: Expr-slots vazios não tinham indicação visual de onde soltar blocos.
 - **Solução**: Adicionado `.expr-slot:empty::after` com `content: '?'` translúcido.
 
-### 5. Validação de sintaxe para AND/OR/NOT em `<`/`>`
+### 9. Validação de sintaxe para AND/OR/NOT em `<`/`>`
 - **Arquivo**: `js/components/workspace.js`
 - **Implementação**: Adicionado check para `['AND', 'OR', 'NOT']` dentro do slot de `<`/`>` no `validateSyntax()`, com mensagem: `'Comparação (< >) não aceita E/OU/NEGAR'`.
 
-### 6. Limite de aninhamento de expressões (4 níveis)
+### 10. Limite de aninhamento de expressões (4 níveis)
 - **Arquivo**: `js/components/workspace.js`
 - **Implementação**: Adicionado método `checkDepth(block, depth)` que percorre recursivamente blocos de expressão (AND/OR/NOT/lt/gt). Se `depth > 4`, retorna erro. Integrado em `validateSyntax()` para verificar o condition-slot de todo `Se`/`Enquanto`.
 
-### 7. Light mode syntax-error CSS
+### 11. Light mode syntax-error CSS
 - **Arquivo**: `styles/design-system.css`
 - **Problema**: Em light mode, `.workspace.syntax-error` era sobrescrito por `html.light .workspace` (maior especificidade).
 - **Solução**: Adicionado `html.light .workspace.syntax-error` com borda/bg vermelhos.
 
-### 8. Help modal atualizado
+### 12. Help modal atualizado
 - **Arquivo**: `index.html`
 - **Alteração**: Seção de Expressões documenta que `<`/`>` não aceitam E/OU/NEGAR e o limite de 4 níveis. Seção de Erros adiciona as duas novas mensagens.
 

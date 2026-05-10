@@ -185,15 +185,6 @@ body {
     box-shadow: var(--shadow-glow-action);
 }
 
-.btn-pause {
-    background: var(--color-event);
-    color: var(--color-bg);
-}
-
-.btn-pause:hover:not(:disabled) {
-    background: var(--color-event-dark);
-}
-
 .btn-clear {
     background: var(--color-danger);
     color: white;
@@ -734,15 +725,6 @@ html.light .rankings-view-title {
 
 html.light .actor-emoji {
     color: #ec5b13;
-}
-
-html.light .btn-pause {
-    background: var(--color-event);
-    color: var(--color-text);
-}
-
-html.light .btn-pause:hover:not(:disabled) {
-    background: var(--color-event-dark);
 }
 
 html.light .block-children:empty {

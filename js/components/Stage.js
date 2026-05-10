@@ -28,7 +28,6 @@ export class Stage {
         this.onEnemyCollision = null;
         this.onBossCollision = null;
         this.onBossDefeat = null;
-        this.onLevelComplete = null;
         this.onAttack = null;
         this.onChestCollect = null;
         this.onEnemyDamagePlayer = null;
@@ -37,6 +36,10 @@ export class Stage {
         this.onPlayerTakeDamage = null;
         this.currentLevelNum = 1;
         this.shieldBlockNextHit = false;
+        this._reachedDoor = false;
+        this.currentRule = null;
+        this._totalCoins = 0;
+        this._keyCollected = false;
     }
 
     setCallbacks(callbacks) {
@@ -47,10 +50,14 @@ export class Stage {
         this.map = levelData.map.map(row => [...row]);
         this.player = { x: levelData.player.x, y: levelData.player.y };
         this.coinsCollected = 0;
+        this._totalCoins = levelData.map.flat().filter(c => c === 'coin').length;
         this.projectiles = [];
         this.warningCells = [];
         this.doorUnlocked = levelData.doorUnlocked ?? false;
+        this._keyCollected = false;
         this.levelComplete = false;
+        this._reachedDoor = false;
+        this.unfreezePlayer();
 
         const levelNum = levelIndex + 1;
         this.currentLevelNum = levelNum;
@@ -90,6 +97,14 @@ export class Stage {
 
         this.renderGrid();
         this.updateActorPosition();
+    }
+
+    didReachDoor() {
+        return this._reachedDoor;
+    }
+
+    resetDoorFlag() {
+        this._reachedDoor = false;
     }
 
     renderGrid() {
@@ -380,14 +395,21 @@ export class Stage {
             this.coinsCollected++;
             this.animateCellCollect(newX, newY);
             if (this.onCoinCollect) this.onCoinCollect(this.coinsCollected);
+            if (this.currentRule === 'greed' && this._keyCollected && this.coinsCollected >= this._totalCoins) {
+                if (this.onDoorUnlock) this.onDoorUnlock();
+                this.unlockDoor();
+            }
         }
 
         if (targetCell === 'key') {
             this.map[newY][newX] = 'path';
             this.animateCellCollect(newX, newY);
+            this._keyCollected = true;
             if (this.onKeyCollect) this.onKeyCollect();
-            if (this.onDoorUnlock) this.onDoorUnlock();
-            this.unlockDoor();
+            if (this.currentRule !== 'greed' || this.coinsCollected >= this._totalCoins) {
+                if (this.onDoorUnlock) this.onDoorUnlock();
+                this.unlockDoor();
+            }
         }
 
         if (targetCell === 'chest') {
@@ -402,7 +424,7 @@ export class Stage {
             this.player.y = newY;
             this.updateActorPosition();
             setTimeout(() => this.actorElement.classList.remove('moving'), 300);
-            if (this.onLevelComplete) this.onLevelComplete();
+            this._reachedDoor = true;
             return true;
         }
 
@@ -673,38 +695,26 @@ export class Stage {
     startAI() {
         if (this.aiRunning) return;
         this.aiRunning = true;
-        this.aiPaused = false;
         this.aiTick();
     }
 
     stopAI() {
         this.aiRunning = false;
-        this.aiPaused = false;
         if (this.aiTimer) {
             clearTimeout(this.aiTimer);
             this.aiTimer = null;
         }
     }
 
-    pauseAI() {
-        this.aiPaused = true;
-    }
-
-    resumeAI() {
-        this.aiPaused = false;
-    }
-
     aiTick() {
         if (!this.aiRunning || this.levelComplete) return;
-        if (!this.aiPaused) {
-            const dt = 1;
-            this.updateBats(dt);
-            this.updateSkeletons(dt);
-            this.updateTrolls(dt);
-            this.updateProjectiles(dt);
-            this.updateBossAI(dt);
-            this.updateSpikes(dt);
-        }
+        const dt = 1;
+        this.updateBats(dt);
+        this.updateSkeletons(dt);
+        this.updateTrolls(dt);
+        this.updateProjectiles(dt);
+        this.updateBossAI(dt);
+        this.updateSpikes(dt);
         this.aiTimer = setTimeout(() => this.aiTick(), 1500);
     }
 
