@@ -475,6 +475,47 @@ This ensures data survives manual deletion of main keys in DevTools.
 - Attack attribute is cosmetic for now (not used in damage calculation — enemy collision always deals 1 damage)
 - Potion count is capped only by inventory (no maximum carry limit enforced besides what's collected)
 
+## Anti-Cheat Architecture
+
+### Module-Level Closures (Primary Defense)
+Sensitive session state is stored in **module-level variables** defined *outside* the `App` class (`app.js` lines 119-125):
+```javascript
+let _victoryToken = null;
+let _commandHash = null;
+let _statsSnapshot = null;
+```
+Since these are in **module scope** (not `this.*` properties), they are **inaccessible from the browser console** — `app._victoryToken` returns `undefined`.
+
+### Three-Layer Verification (handleVictory)
+
+| Layer | What it blocks | Mechanism |
+|-------|---------------|-----------|
+| **Victory Token** | `app.handleVictory()` called from console | Random token set in `runCode()`, checked and consumed in `handleVictory()`. Token includes `level` to prevent cross-level exploits |
+| **Command Hash** | Modifying workspace blocks during execution | `_simpleHash(JSON.stringify(commands))` captured at parse time in `runCode()`, re-computed and compared in `handleVictory()`. Any DOM block change causes mismatch |
+| **Stats Snapshot** | Inflating score/deaths before/during run | Stats `{score, deaths, movements}` copied at `runCode()` start. `handleVictory()` verifies deltas: deaths/movements can't decrease, score can't exceed level's theoretical max (coins×100 + keys×200 + boss×1000 + completion×500 + enemies×150 + 200 buffer) |
+
+### Single-Use Token
+- After `handleVictory()` passes all checks, all three variables are set to `null`
+- Calling `handleVictory()` twice → token missing → blocked
+- Token cleared in: `handleDefeat()`, `handleLevelFailed()`, `loadLevel()`, `btnClear`, and at the start of every `runCode()` call
+
+### Attempted Console Exploits — Blocked
+
+| Console command | Why it fails |
+|----------------|-------------|
+| `app.handleVictory()` | `_victoryToken` is `null` → `_rejectCheat()` → 🚫 |
+| `app.stats.score = 999999` then play | `_statsSnapshot` at `runCode()` captures inflated value → `handleVictory()` computes `earnedDuringRun.score` > `maxLegitScore` → 🚫 |
+| `app.playerStats.hp = 999` then play | Not directly checked by victory (HP is not part of ranking/stars), but `handleDefeat()` resets all stats anyway |
+| `Storage.saveStars(...)` | Uses `secureSave` with SHA-256 signature. Stars are cosmetic only |
+| `Storage.addRankingEntry(...)` | Uses `validateRankingEntry()` which rejects entries exceeding BFS benchmark `maxScore + 200` |
+| Clear workspace, call `handleVictory()` | `_commandHash` mismatch (no blocks found) vs stored hash → 🚫 |
+| Inject block DOM from console | DOM injection triggers `dragDrop.js` events, doesn't change `_commandHash` set by `runCode()` |
+
+### Secondary Defenses (localStorage)
+- `secureSave` signs every blob with SHA-256 signature — manual DevTools edits are detected and data is treated as missing (not loaded)
+- `validateRankingEntry` checks per-level score against BFS benchmark (`maxScore + 200` buffer) — even with correct token, an impossible score entry is rejected
+- All `Storage.*` reads use `try/catch` — no missing/corrupted key crashes the game
+
 ## Command Reference
 When working with this project:
 - Use `@js/app.js` to see main orchestrator

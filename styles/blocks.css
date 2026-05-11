@@ -157,7 +157,8 @@
     padding: var(--spacing-sm) var(--spacing-md);
     background: var(--color-control);
     border: 2px solid var(--color-control-dark);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-bottom: none;
     color: #1a1a1a;
     font-weight: 600;
     cursor: grab;
@@ -183,7 +184,7 @@
     position: relative;
 }
 
-/* Vertical bar on the left - continuous from head */
+/* Vertical bar on the left — continuous from head down to bottom */
 .repeat-body::before {
     content: "";
     position: absolute;
@@ -192,7 +193,8 @@
     bottom: 0;
     width: 4px;
     background: var(--color-control);
-    border: 2px solid var(--color-control-dark);
+    border-radius: 0 0 0 var(--radius-sm);
+    pointer-events: none;
 }
 
 /* Então block (else branch) - sits flush below Se */
@@ -200,9 +202,7 @@
     margin-top: -2px;
 }
 .block[data-type="entao"] > .repeat-head {
-    border-top: none;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
+    border-radius: 0;
     border-top: 2px solid var(--color-control-dark);
     background: rgba(255, 140, 0, 0.35);
 }
@@ -213,10 +213,10 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) calc(var(--spacing-md) - 4px);
+    padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-lg);
     gap: var(--spacing-xs);
     min-height: 28px;
-    margin-left: 4px;
+    margin-left: 0;
 }
 
 .block-children:not(:empty) {
@@ -500,7 +500,8 @@
     }
 
     .repeat-head {
-        border-radius: var(--radius-md);
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+        border-bottom: none;
         padding: var(--spacing-sm) var(--spacing-md);
     }
 
@@ -616,7 +617,7 @@
     transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
 }
 
 .workspace.drag-over {

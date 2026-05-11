@@ -282,7 +282,7 @@ export class WorkspaceManager {
     }
 
     collectBlockData(container) {
-        const blocks = Array.from(container.querySelectorAll(':scope > .block:not(.block-repeat > .repeat-body .block-children > .block)'));
+        const blocks = Array.from(container.querySelectorAll(':scope > .block'));
         return blocks.map(block => {
             const data = {
                 type: block.dataset.type,

@@ -43,6 +43,20 @@ function clearLevelCache() {
     sessionSeed = Date.now();
 }
 
+// ─── Anti-cheat: module-level closures (inaccessible from console) ───
+let _victoryToken = null;
+let _commandHash = null;
+let _statsSnapshot = null;
+
+function _simpleHash(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+    }
+    return Math.abs(hash).toString(36);
+}
+
 const SoundManager = {
     context: null,
 
@@ -322,6 +336,9 @@ class App {
                 setTimeout(() => btn.classList.remove('shake'), 500);
                 return;
             }
+            _victoryToken = null;
+            _commandHash = null;
+            _statsSnapshot = null;
             this.runner.stop();
             this.stage.stopAI();
             this.workspaceManager.clear();
@@ -353,13 +370,7 @@ class App {
             if (this.runner.isRunning) return;
             this.pauseBgMusic();
             this.workspaceManager.saveToStorage();
-            Storage.saveContinueState({
-                level: this.currentLevel,
-                playerId: this.playerId,
-                stats: { ...this.stats },
-                stage: this.stage.getState(),
-                playerStats: this.playerStats.toJSON()
-            });
+            this.saveProgress();
             this.showView('menu');
         });
 
@@ -414,12 +425,12 @@ class App {
             }
             this.playerName = (typeof name === 'string') ? name.trim().slice(0, 20) : '';
             this.playerId = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+            Storage.savePlayerRecord(this.playerId, this.playerName);
             document.getElementById('playerName').value = this.playerName;
             this.stats = { coins: 0, keys: 0, deaths: 0, score: 0, movements: 0 };
             this.playerStats.reset();
             this.dashboard.update(this.playerStats);
             this.currentLevel = 0;
-            Storage.clearContinueState();
             clearLevelCache();
             this.bgMuted = false;
             document.getElementById('soundIcon').textContent = 'volume_up';
@@ -503,53 +514,41 @@ class App {
     }
 
     refreshMenu() {
-        const continueState = Storage.loadContinueState();
+        const saved = Storage.loadProgress();
         const btn = document.getElementById('menuContinueBtn');
-        btn.style.display = continueState ? '' : 'none';
+        btn.style.display = (saved && saved.playerName && saved.level !== undefined) ? '' : 'none';
     }
 
     resumeFromContinue() {
-        const continueState = Storage.loadContinueState();
-        if (!continueState) return;
+        const saved = Storage.loadProgress();
+        if (!saved) return;
 
         const menuName = document.getElementById('menuPlayerName')?.value?.trim();
-        this.playerName = menuName || this.playerName || 'Jogador Anônimo';
-        this.playerId = continueState.playerId || this.playerId || '';
+        this.playerName = menuName || saved.playerName || 'Jogador Anônimo';
+        this.playerId = saved.playerId || '';
         document.getElementById('playerName').value = this.playerName;
 
-        this.currentLevel = this.validateStat(continueState.level, 0, 49);
+        this.currentLevel = this.validateStat(saved.level, 0, 49);
+        this.stats = {
+            coins: this.validateStat(saved.coins, 0, 100),
+            keys: this.validateStat(saved.keys, 0, 10),
+            deaths: this.validateStat(saved.deaths, 0, 9999),
+            score: this.validateStat(saved.score, 0, 999999),
+            movements: this.validateStat(saved.movements, 0, 9999)
+        };
 
-        if (continueState.playerStats) {
-            this.playerStats = new PlayerStats(continueState.playerStats);
+        if (saved.playerStats) {
+            this.playerStats = new PlayerStats(saved.playerStats);
             this.runner.playerStats = this.playerStats;
         }
         this.dashboard.update(this.playerStats);
 
         this.showView('game');
-
-        if (continueState.stage) {
-            const s = continueState.stats || {};
-            this.stats = {
-                coins: this.validateStat(s.coins, 0, 100),
-                keys: this.validateStat(s.keys, 0, 10),
-                deaths: this.validateStat(s.deaths, 0, 9999),
-                score: this.validateStat(s.score, 0, 999999),
-                movements: this.validateStat(s.movements, 0, 9999)
-            };
-            this.applyLevelRule(this.currentLevel);
-            this.stage.currentRule = this.currentRule;
-            this.stage.restoreState(continueState.stage);
-            this.stage.startAI();
-            this.workspaceManager.restoreFromStorage();
-        } else {
-            this.loadLevel(this.currentLevel);
-        }
-
+        this.loadLevel(this.currentLevel);
+        this.workspaceManager.restoreFromStorage();
         this.playBgMusic();
-
         this.updateUI();
         this.displayRankings();
-        this.saveProgress();
     }
 
     setupBgMusic() {
@@ -664,6 +663,9 @@ class App {
 
     loadLevel(index) {
         if (index < 0 || index >= MAX_LEVELS) return;
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
         this.runner.stop();
         this.stage.stopAI();
         this.currentLevel = this.validateStat(index, 0, 49);
@@ -760,6 +762,11 @@ class App {
     async runCode() {
         if (this.runner.isRunning) return;
 
+        // Clear any stale anti-cheat tokens
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
+
         this.runner.stop();
         this.stage.startAI();
         this.stage.shieldBlockNextHit = false;
@@ -795,6 +802,22 @@ class App {
             return;
         }
 
+        // ─── Anti-cheat: seal the session ───
+        _victoryToken = {
+            level: this.currentLevel,
+            cmdCount: commands.length,
+            id: Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10)
+        };
+        _commandHash = _simpleHash(JSON.stringify(commands));
+        _statsSnapshot = {
+            score: this.stats.score,
+            deaths: this.stats.deaths,
+            movements: this.stats.movements,
+            coins: this.stats.coins,
+            keys: this.stats.keys
+        };
+        // ──────────────────────────────────────
+
         this.runner.currentRule = this.currentRule;
         this.setButtonsEnabled(true);
         await this.runner.run(commands);
@@ -808,7 +831,73 @@ class App {
         }
     }
 
+    _rejectCheat(msg) {
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
+        this.runner.kill();
+        this.stage.stopAI();
+        this.setButtonsEnabled(false);
+        SoundManager.playError();
+        this.showMessage('🚫 Invasão Detectada!', `${msg} Todas as ações foram bloqueadas.`, 'OK');
+        this._modalAction = () => this.hideModal();
+        this._modalSecondaryAction = null;
+    }
+
     handleVictory() {
+        // ─── Anti-cheat: verify session integrity ───
+        if (!_victoryToken || !_commandHash) {
+            this._rejectCheat('Sessão inválida. Use o botão "Jogar" para executar os blocos.');
+            return;
+        }
+
+        if (_victoryToken.level !== this.currentLevel) {
+            this._rejectCheat('Nível incorreto detectado.');
+            return;
+        }
+
+        try {
+            const currentHash = _simpleHash(JSON.stringify(this.parser.parse(document.getElementById('workspace'))));
+            if (currentHash !== _commandHash) {
+                this._rejectCheat('Os blocos foram modificados durante a execução.');
+                return;
+            }
+        } catch {
+            this._rejectCheat('Erro ao verificar a integridade dos blocos.');
+            return;
+        }
+
+        if (_statsSnapshot) {
+            const earnedDuringRun = {
+                score: this.stats.score - _statsSnapshot.score,
+                deaths: this.stats.deaths - _statsSnapshot.deaths,
+                movements: this.stats.movements - _statsSnapshot.movements,
+            };
+            if (earnedDuringRun.deaths < 0 || earnedDuringRun.movements < 0) {
+                this._rejectCheat('Estatísticas inválidas detectadas (valores negativos).');
+                return;
+            }
+            const levelData = getLevel(this.currentLevel);
+            if (levelData) {
+                const coinCount = levelData.map.flat().filter(c => c === 'coin').length;
+                const keyCount = levelData.map.flat().filter(c => c === 'key').length;
+                const enemyCount = levelData.enemies?.length || 0;
+                const hasBoss = !!levelData.boss;
+                const maxLegitScore = coinCount * 100 + keyCount * 200 + 500 +
+                    (hasBoss ? 1000 : 0) + enemyCount * 150 + 200;
+                if (earnedDuringRun.score > maxLegitScore) {
+                    this._rejectCheat('Pontuação inválida detectada. O score excede o máximo possível para esta fase.');
+                    return;
+                }
+            }
+        }
+
+        // Single-use token invalidation
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
+        // ─────────────────────────────────────────────
+
         const blockCount = this.workspaceManager.getBlockCount();
         this.stage.stopAI();
         this.runner.stop();
@@ -844,18 +933,10 @@ class App {
         const levelDeaths = this.stats.deaths - (start.deaths || 0);
         const levelMovements = this.stats.movements - (start.movements || 0);
         const earnedStars = 1 + (levelDeaths === 0 ? 1 : 0) + (this.currentRunMovements <= 20 ? 1 : 0);
-        const starResult = Storage.saveStars(this.currentLevel + 1, {
+        const starResult = Storage.saveStars(this.playerId, this.currentLevel + 1, {
             earned: earnedStars,
             deaths: levelDeaths,
             movements: levelMovements
-        });
-
-        // Save per-player star ranking record (only if new record > previous)
-        Storage.savePlayerStarRecord(this.playerId, playerName, this.currentLevel + 1, {
-            earned: earnedStars,
-            deaths: levelDeaths,
-            movements: levelMovements,
-            score: entry.score
         });
 
         if (this.currentLevel < MAX_LEVELS - 1) {
@@ -899,6 +980,9 @@ class App {
     }
 
     handleLevelFailed() {
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
         this.stage.stopAI();
         this.stage.resetDoorFlag();
         this.playerStats.takeDamage(1);
@@ -992,9 +1076,11 @@ class App {
     }
 
     handleDefeat(message) {
+        _victoryToken = null;
+        _commandHash = null;
+        _statsSnapshot = null;
         this.stage.stopAI();
         this.runner.kill();
-        Storage.clearContinueState();
         this.workspaceManager.clear();
 
         SoundManager.playError();
@@ -1013,6 +1099,7 @@ class App {
         this._modalAction = () => {
             this.hideModal();
             this.pauseBgMusic();
+            Storage.clearProgress();
             this.currentLevel = 0;
             this.playerName = '';
             this.playerId = '';
@@ -1082,8 +1169,7 @@ class App {
     }
 
     updateStarsUI() {
-        if (!this.playerId) return;
-        const stars = Storage.loadPlayerStarRecord(this.playerId, this.currentLevel + 1);
+        const stars = Storage.getLevelStars(this.playerId, this.currentLevel + 1);
         for (let i = 0; i < 3; i++) {
             const starEl = document.getElementById(`headerStar${i + 1}`);
             if (starEl) {
@@ -1108,8 +1194,8 @@ class App {
 
     updateStarTooltip() {
         const tooltip = document.getElementById('starTooltip');
-        if (!tooltip || !this.playerId) return;
-        const stars = Storage.loadPlayerStarRecord(this.playerId, this.currentLevel + 1);
+        if (!tooltip) return;
+        const stars = Storage.getLevelStars(this.playerId, this.currentLevel + 1);
         for (let i = 0; i < 3; i++) {
             const icon = document.getElementById(`tipStar${i + 1}`);
             if (!icon) continue;
@@ -1249,6 +1335,39 @@ class App {
             this.renderRankingList('viewRankingBlocksList', Storage.getRankingsByBlocksForLevel(this.rankLevel), 'blocks', false, this.rankLevel);
             this.renderRankingList('viewRankingMovementsList', Storage.getRankingsByMovementsForLevel(this.rankLevel), 'movements', false, this.rankLevel);
         }
+        this.renderPlayerList();
+    }
+
+    renderPlayerList() {
+        const container = document.getElementById('viewRankingPlayersList');
+        if (!container) return;
+        container.innerHTML = '';
+
+        const players = Storage.getAllPlayerEntries();
+        if (players.length === 0) {
+            container.innerHTML = '<div class="ranking-empty">Nenhum jogador registrado ainda</div>';
+            return;
+        }
+
+        players.forEach((player, index) => {
+            const item = document.createElement('div');
+            item.className = 'ranking-item';
+
+            const isCurrentPlayer = player.playerId === this.playerId && this.playerId;
+            if (isCurrentPlayer) item.classList.add('current-player');
+
+            const firstDate = new Date(player.firstPlayed).toLocaleDateString('pt-BR');
+            const lastDate = new Date(player.lastPlayed).toLocaleDateString('pt-BR');
+
+            item.innerHTML = `
+                <span class="ranking-position">${index + 1}º</span>
+                <span class="ranking-name">${player.playerName}</span>
+                <span class="ranking-value">🎮</span>
+                <span class="ranking-level">Primeiro: ${firstDate}</span>
+            `;
+
+            container.appendChild(item);
+        });
     }
 
     renderRankingList(containerId, rankings, metric, isScore, level) {
@@ -1276,7 +1395,7 @@ class App {
             item.className = 'ranking-item';
 
             if (entry.perfect) item.classList.add('perfect');
-            const isCurrentPlayer = entry.name === this.playerName && this.playerName;
+            const isCurrentPlayer = entry.playerId === this.playerId && this.playerId;
             if (isCurrentPlayer) item.classList.add('current-player');
 
             const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}º`;
