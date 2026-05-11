@@ -200,10 +200,10 @@ class App {
                 this.handleDefeat('Você caiu em um buraco!');
             },
             onEnemyCollision: async () => {
-                this.handleEnemyDamage(1, 'enemy');
+                await this.handleEnemyDamage(1, 'enemy');
             },
             onBossCollision: async (damage) => {
-                this.handleEnemyDamage(damage || 3, 'boss');
+                await this.handleEnemyDamage(damage || 3, 'boss');
             },
             onChestCollect: async (item) => {
                 SoundManager.playCollect();
@@ -227,13 +227,13 @@ class App {
                 SoundManager.playVictory();
                 this.updateUI();
             },
-            onPlayerTakeDamage: (amount, source) => {
+            onPlayerTakeDamage: async (amount, source) => {
                 if (source === 'troll' || source === 'boss') {
                     SoundManager.playPunch();
                 } else if (source === 'spike') {
                     SoundManager.playError();
                 }
-                this.handleEnemyDamage(amount, source);
+                await this.handleEnemyDamage(amount, source);
             },
             onEnemyDefeated: (type) => {
                 if (this.currentRule === 'pacifist') {
@@ -361,6 +361,19 @@ class App {
                 playerStats: this.playerStats.toJSON()
             });
             this.showView('menu');
+        });
+
+        // Pause/resume on tab visibility change
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.stage.stopAI();
+                this.pauseBgMusic();
+                if (SoundManager.context) SoundManager.context.suspend();
+            } else {
+                if (SoundManager.context && SoundManager.context.state === 'suspended') {
+                    SoundManager.context.resume();
+                }
+            }
         });
 
         // Save state on page close/refresh
@@ -544,6 +557,10 @@ class App {
         this.bgMusic = new Audio();
         this.bgMusic.loop = true;
         this.bgMusic.volume = 0.4;
+        this.bgMusic.onerror = () => {
+            console.warn('[Block Engine] Audio falhou, pulando para próxima track');
+            this.nextBgTrack();
+        };
 
         document.getElementById('soundToggle').addEventListener('click', () => {
             this.toggleBgMusic();
@@ -565,6 +582,15 @@ class App {
         if (wasPlaying && !this.bgMuted) {
             this.bgMusic.play().catch(() => {});
         }
+    }
+
+    nextBgTrack() {
+        this.bgMusic.onerror = null;
+        this.pickRandomTrack();
+        if (!this.bgMuted) {
+            this.bgMusic.play().catch(() => { this.bgMusic.onerror = () => this.nextBgTrack(); });
+        }
+        this.bgMusic.onerror = () => this.nextBgTrack();
     }
 
     pickRandomBg() {
@@ -719,8 +745,13 @@ class App {
         for (const cmd of commands) {
             if (['moveUp', 'moveDown', 'moveLeft', 'moveRight'].includes(cmd.type)) {
                 count++;
-            } else if (cmd.type === 'repetir' && cmd.children.length > 0) {
+            } else if (cmd.type === 'repetir' && cmd.children?.length > 0) {
                 count += (cmd.params.times ?? 2) * this.countMovements(cmd.children);
+            } else if (cmd.type === 'se') {
+                if (cmd.children?.length > 0) count += this.countMovements(cmd.children);
+                if (cmd.elseChildren?.length > 0) count += this.countMovements(cmd.elseChildren);
+            } else if (cmd.type === 'enquanto' && cmd.children?.length > 0) {
+                count += this.countMovements(cmd.children);
             }
         }
         return count;
@@ -921,36 +952,42 @@ class App {
     }
 
     async handleEnemyDamage(amount, source) {
-        if (source !== 'spike' && this.stage.shieldBlockNextHit) {
-            this.stage.shieldBlockNextHit = false;
-            return;
-        }
+        if (this._damageLock) return;
+        this._damageLock = true;
+        try {
+            if (source !== 'spike' && this.stage.shieldBlockNextHit) {
+                this.stage.shieldBlockNextHit = false;
+                return;
+            }
 
-        const hpBefore = this.playerStats.hp;
-        this.playerStats.takeDamage(amount);
-        this.dashboard.update(this.playerStats);
-        this.dashboard.damageFlash();
-        this.saveProgress();
-        if (this.playerStats.hp <= 0) {
-            const msg = source === 'bat' ? 'Você foi derrotado por um Morcego!'
-                : source === 'skeleton' ? 'Você foi atingido por uma flecha!'
-                : source === 'troll' ? 'Você foi esmagado por uma pedra!'
-                : source === 'boss' ? 'Você foi derrotado pelo Boss!'
-                : source === 'spike' ? 'Você foi empalado por espinhos!'
-                : 'Você foi derrotado!';
-            this.handleDefeat(msg);
-        } else if (this.runner.isRunning) {
-            const hpLoss = hpBefore - this.playerStats.hp;
-            const sourceNames = {
-                bat: '🦇 Morcego!',
-                skeleton: '💀 Esqueleto!',
-                troll: '🗿 Troll de Pedra!',
-                boss: '👹 Boss!',
-                enemy: '👾 Inimigo!',
-                spike: '🔺 Espinhos!'
-            };
-            await this.modalManager.show(sourceNames[source] || '💥 Ataque!',
-                `Sofreu ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`);
+            const hpBefore = this.playerStats.hp;
+            this.playerStats.takeDamage(amount);
+            this.dashboard.update(this.playerStats);
+            this.dashboard.damageFlash();
+            this.saveProgress();
+            if (this.playerStats.hp <= 0) {
+                const msg = source === 'bat' ? 'Você foi derrotado por um Morcego!'
+                    : source === 'skeleton' ? 'Você foi atingido por uma flecha!'
+                    : source === 'troll' ? 'Você foi esmagado por uma pedra!'
+                    : source === 'boss' ? 'Você foi derrotado pelo Boss!'
+                    : source === 'spike' ? 'Você foi empalado por espinhos!'
+                    : 'Você foi derrotado!';
+                this.handleDefeat(msg);
+            } else if (this.runner.isRunning) {
+                const hpLoss = hpBefore - this.playerStats.hp;
+                const sourceNames = {
+                    bat: '🦇 Morcego!',
+                    skeleton: '💀 Esqueleto!',
+                    troll: '🗿 Troll de Pedra!',
+                    boss: '👹 Boss!',
+                    enemy: '👾 Inimigo!',
+                    spike: '🔺 Espinhos!'
+                };
+                await this.modalManager.show(sourceNames[source] || '💥 Ataque!',
+                    `Sofreu ${hpLoss} de dano! HP: ${this.playerStats.hp}/${this.playerStats.maxHp}`);
+            }
+        } finally {
+            this._damageLock = false;
         }
     }
 
@@ -958,7 +995,6 @@ class App {
         this.stage.stopAI();
         this.runner.kill();
         Storage.clearContinueState();
-        Storage.clearAll();
         this.workspaceManager.clear();
 
         SoundManager.playError();

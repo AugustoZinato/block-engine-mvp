@@ -434,7 +434,7 @@ export class Stage {
         setTimeout(() => this.actorElement.classList.remove('moving'), 300);
 
         if (targetCell === 'spike' && this.spikeActive) {
-            if (this.onPlayerTakeDamage) this.onPlayerTakeDamage(1, 'spike');
+            if (this.onPlayerTakeDamage) await this.onPlayerTakeDamage(1, 'spike');
         }
 
         const bossCell = this.isOnBossCell(newX, newY);
@@ -593,6 +593,8 @@ export class Stage {
             player: { ...this.player },
             map: this.map.map(row => [...row]),
             coinsCollected: this.coinsCollected,
+            totalCoins: this._totalCoins,
+            keyCollected: this._keyCollected,
             activeEnemies: this.activeEnemies.map(e => ({
                 x: e.x, y: e.y, type: e.type, hp: e.hp, maxHp: e.maxHp,
                 alive: e.alive, defeated: e.defeated
@@ -617,6 +619,8 @@ export class Stage {
         this.map = state.map.map(row => [...row]);
         this.player = { ...state.player };
         this.coinsCollected = state.coinsCollected || 0;
+        this._totalCoins = state.totalCoins ?? this.map.flat().filter(c => c === 'coin').length;
+        this._keyCollected = state.keyCollected ?? !this.map.some(row => row.includes('key'));
         this.projectiles = [];
         this.warningCells = [];
 
@@ -710,12 +714,19 @@ export class Stage {
         if (!this.aiRunning || this.levelComplete) return;
         const dt = 1;
         this.updateBats(dt);
+        if (!this.aiRunning) return;
         this.updateSkeletons(dt);
+        if (!this.aiRunning) return;
         this.updateTrolls(dt);
+        if (!this.aiRunning) return;
         this.updateProjectiles(dt);
+        if (!this.aiRunning) return;
         this.updateBossAI(dt);
+        if (!this.aiRunning) return;
         this.updateSpikes(dt);
-        this.aiTimer = setTimeout(() => this.aiTick(), 1500);
+        if (this.aiRunning) {
+            this.aiTimer = setTimeout(() => this.aiTick(), 1500);
+        }
     }
 
     updateSpikes(dt) {

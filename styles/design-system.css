@@ -288,7 +288,7 @@ body {
     }
 
     .palette {
-        max-height: 280px;
+        max-height: 50vh;
         overflow-y: auto;
         flex-shrink: 0;
     }
@@ -743,4 +743,9 @@ html.light .menu-title {
     html.light .block .block-label {
         color: var(--color-text);
     }
+}
+
+@media (min-width: 1025px) {
+    .lg\:flex { display: flex; }
+    .lg\:hidden { display: none; }
 }

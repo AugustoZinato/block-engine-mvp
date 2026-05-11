@@ -111,7 +111,15 @@ function secureSave(key, data) {
         const blob = b64Encode(JSON.stringify({ s: sig, p: payload }));
         localStorage.setItem(key, blob);
         _saveMirror.set(key, blob);
-    } catch {
+    } catch (e) {
+        if (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014) {
+            try {
+                localStorage.removeItem(key + '_backup');
+                localStorage.setItem(key, blob);
+                _saveMirror.set(key, blob);
+                return;
+            } catch {}
+        }
         // Silently fail - no errors propagated
     }
 }
@@ -365,7 +373,7 @@ export const Storage = {
             deaths: validateInt(entry.deaths, 0, 9999, 0),
             movements: validateInt(entry.movements, 0, 9999, 0),
             score: validateInt(entry.score, 0, 999999, 0),
-            blocks: validateInt(entry.blocks, 0, 9999, 0),
+            blocks: validateInt(entry.blocks, 0, 9999, 999),
             date: new Date().toLocaleDateString('pt-BR')
         });
         secureSave(`${STORAGE_PREFIX}ranking`, userEntries);
@@ -634,6 +642,8 @@ export const Storage = {
         if (!data || typeof data !== 'object') return;
         const payload = {
             level: validateInt(data.level, 0, 49, 0),
+            playerId: data.playerId || '',
+            playerStats: data.playerStats ?? null,
             stats: data.stats ? {
                 coins: validateInt(data.stats.coins, 0, 100, 0),
                 keys: validateInt(data.stats.keys, 0, 10, 0),

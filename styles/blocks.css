@@ -487,7 +487,9 @@
         font-size: 1.5rem;
     }
 
-    .block-repeat {
+    .block-repeat,
+    .block-expression,
+    .block-sensor {
         aspect-ratio: auto;
         flex-direction: column;
         background: transparent;

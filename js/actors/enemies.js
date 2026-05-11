@@ -120,7 +120,7 @@ export class BossEnemy {
     constructor(config, level) {
         this.x = config.x;
         this.y = config.y;
-        this.type = config.bossType || 'octopus';
+        this.type = config.type || config.bossType || 'octopus';
         this.hp = config.hp ?? (2 + Math.floor((level - 1) / 5));
         this.maxHp = this.hp;
         this.alive = true;

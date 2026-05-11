@@ -215,7 +215,7 @@ function tryGenerate(levelNumber, seed) {
             }
         }
         const bossType = r() < 0.5 ? 'octopus' : 'devil';
-        boss = { x: area.x, y: area.y, bossType, hp: bossHp, maxHp: bossHp };
+        boss = { x: area.x, y: area.y, bossType, type: bossType, hp: bossHp, maxHp: bossHp };
     }
 
     const spikes = [];

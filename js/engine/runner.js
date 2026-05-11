@@ -90,9 +90,11 @@ export class Runner {
                 }
                 await this.stage.movePlayer(dir);
                 if (this.dead) return;
+                if (this.stage.didReachDoor?.()) return;
                 if (this.currentRule === 'ice_floor' && !this.stage.didReachDoor()) {
                     await this.stage.movePlayer(dir);
                     if (this.dead) return;
+                    if (this.stage.didReachDoor?.()) return;
                 }
                 if (this.currentRule === 'vampire') {
                     this._vampireMoveCount++;
@@ -140,7 +142,8 @@ export class Runner {
     }
 
     async executeRepeat(command, signal, delay) {
-        const times = command.params.times ?? 2;
+        const timesRaw = command.params.times;
+        const times = Number.isFinite(timesRaw) ? Math.max(1, Math.min(99, Math.floor(Math.abs(timesRaw)))) : 2;
         const children = command.children;
         if (children.length === 0) return;
 
@@ -150,14 +153,17 @@ export class Runner {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
                 if (this.dead) break;
+                if (this.stage.didReachDoor?.()) break;
             }
         }
     }
 
     async executeWhile(command, signal, delay) {
         const children = command.children;
+        let _whileIterations = 0;
 
         while (this.evaluateCondition(command.condition)) {
+            if (++_whileIterations > 10000) break;
             if (signal.aborted || !this.running || this.dead) break;
             if (children.length === 0) {
                 await this.sleep(100);
@@ -167,6 +173,7 @@ export class Runner {
                 if (signal.aborted || !this.running || this.dead) break;
                 await this.executeCommand(child, signal);
                 if (this.dead) break;
+                if (this.stage.didReachDoor?.()) break;
             }
         }
     }
@@ -182,6 +189,7 @@ export class Runner {
             if (signal.aborted || !this.running || this.dead) break;
             await this.executeCommand(child, signal);
             if (this.dead) break;
+            if (this.stage.didReachDoor?.()) break;
         }
     }
 

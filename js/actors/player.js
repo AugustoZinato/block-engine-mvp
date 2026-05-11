@@ -1,7 +1,7 @@
 export class PlayerStats {
     constructor(data) {
         this.hp = data?.hp ?? 5;
-        this.maxHp = 5;
+        this.maxHp = data?.maxHp ?? 5;
         this.attack = data?.attack ?? 1;
         this.inventory = { potions: data?.inventory?.potions ?? 0 };
         this.shield = data?.shield ?? 0;
@@ -29,6 +29,7 @@ export class PlayerStats {
 
     reset() {
         this.hp = 5;
+        this.maxHp = 5;
         this.attack = 1;
         this.inventory.potions = 0;
         this.shield = 1;
