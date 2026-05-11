@@ -616,7 +616,7 @@
     transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
 }
 
 .workspace.drag-over {
@@ -703,9 +703,8 @@
     border: none;
     background: transparent;
     padding: 0;
-    margin: var(--spacing-xs) 0; /* left-aligned */
-    width: auto;
-    align-self: flex-start; /* align left */
+    margin: var(--spacing-xs) 0;
+    width: 100%;
     max-width: 100%;
 }
 

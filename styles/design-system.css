@@ -246,7 +246,7 @@ body {
 /* Main layout */
 .app-container {
     display: grid;
-    grid-template-columns: 20% 50% 30%;
+    grid-template-columns: 2fr 4.5fr 3fr;
     gap: var(--spacing-md);
     padding: var(--spacing-md);
     flex: 1;
