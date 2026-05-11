@@ -234,14 +234,14 @@ function validateString(value, maxLen, def) {
 }
 
 const MOCK_RANKINGS = [
-    { id: 'mock_k1', name: 'Kenji', level: 1, deaths: 0, movements: 8,  score: 1200,  date: 'Mock', perfect: true },
-    { id: 'mock_k2', name: 'Kenji', level: 2, deaths: 0, movements: 10, score: 2600,  date: 'Mock', perfect: true },
-    { id: 'mock_k3', name: 'Kenji', level: 3, deaths: 0, movements: 12, score: 4100,  date: 'Mock', perfect: true },
-    { id: 'mock_k4', name: 'Kenji', level: 4, deaths: 0, movements: 14, score: 5700,  date: 'Mock', perfect: true },
-    { id: 'mock_k5', name: 'Kenji', level: 5, deaths: 0, movements: 18, score: 10000, date: 'Mock', perfect: true },
-    { id: 'mock_m1', name: 'Mori',  level: 1, deaths: 2, movements: 15, score: 800,   date: 'Mock' },
-    { id: 'mock_m2', name: 'Mori',  level: 2, deaths: 3, movements: 22, score: 1800,  date: 'Mock' },
-    { id: 'mock_m3', name: 'Mori',  level: 3, deaths: 5, movements: 30, score: 3000,  date: 'Mock' }
+    { id: 'mock_k1', name: 'Kenji', level: 1, deaths: 0, movements: 8,  score: 1200,  blocks: 4,  date: 'Mock', perfect: true },
+    { id: 'mock_k2', name: 'Kenji', level: 2, deaths: 0, movements: 10, score: 2600,  blocks: 5,  date: 'Mock', perfect: true },
+    { id: 'mock_k3', name: 'Kenji', level: 3, deaths: 0, movements: 12, score: 4100,  blocks: 6,  date: 'Mock', perfect: true },
+    { id: 'mock_k4', name: 'Kenji', level: 4, deaths: 0, movements: 14, score: 5700,  blocks: 7,  date: 'Mock', perfect: true },
+    { id: 'mock_k5', name: 'Kenji', level: 5, deaths: 0, movements: 18, score: 10000, blocks: 8,  date: 'Mock', perfect: true },
+    { id: 'mock_m1', name: 'Mori',  level: 1, deaths: 2, movements: 15, score: 800,   blocks: 8,  date: 'Mock' },
+    { id: 'mock_m2', name: 'Mori',  level: 2, deaths: 3, movements: 22, score: 1800,  blocks: 12, date: 'Mock' },
+    { id: 'mock_m3', name: 'Mori',  level: 3, deaths: 5, movements: 30, score: 3000,  blocks: 15, date: 'Mock' }
 ];
 
 function bfsOptimalMoves(map, startX, startY, targetX, targetY) {
@@ -365,6 +365,7 @@ export const Storage = {
             deaths: validateInt(entry.deaths, 0, 9999, 0),
             movements: validateInt(entry.movements, 0, 9999, 0),
             score: validateInt(entry.score, 0, 999999, 0),
+            blocks: validateInt(entry.blocks, 0, 9999, 0),
             date: new Date().toLocaleDateString('pt-BR')
         });
         secureSave(`${STORAGE_PREFIX}ranking`, userEntries);
